@@ -11,8 +11,10 @@ JsonValue BrowserRequest(string id, JsonValue input, long loops, long warmup) {
     return req;
 }
 
-JsonValue BrowserBatch(string language, string path, JsonValue requests, JsonValue expected, JsonValue report) {
-    var child = new Process("node").Arg(BrowserHost() + "bridge.mjs").Arg(BrowserHost() + language + ".json").Arg(path).Timeout(240000).Run();
+JsonValue BrowserBatch(string language, string mode, string path, JsonValue requests, JsonValue expected, JsonValue report) {
+    var child = new Process("node").Arg(BrowserHost() + "bridge.mjs")
+        .Arg(BrowserHost() + language + ".json").Arg(path).Arg(mode)
+        .Timeout(mode == "memory" ? 600000 : 240000).Run();
     child.EnsureSuccess();
     var batch = JsonValue.Parse(child.Stdout);
     if (report.ContainsKey("browser")) SameField(batch, report, "browser", language);
@@ -32,21 +34,22 @@ JsonValue BrowserBatch(string language, string path, JsonValue requests, JsonVal
     return rows;
 }
 
-void CollectBrowserSamples(JsonValue cases, JsonValue rows, string lang, int round, int count) {
+void CollectBrowserSamples(JsonValue cases, JsonValue rows, JsonValue rss, string lang, int round, int count) {
     for (int i = 0; i < cases.Length(); i++) {
         var metrics = cases.At(i).Get("metrics");
-        if (round == 0) {
-            var m = JsonValue.OfObject();
-            m.Set("wall_ns", JsonValue.OfArray());
-            metrics.Set(lang, m);
+        if (round == 0) metrics.Set(lang, JsonValue.OfObject());
+        var m = metrics.Get(lang);
+        foreach (var key in ["wall_ns", "cpu_ns", "baseline_rss_bytes", "sampled_rss_bytes", "rss_samples"]) {
+            if (round == 0) m.Set(key, JsonValue.OfArray());
+            var source = (key == "wall_ns" || key == "cpu_ns") ? rows : rss;
+            m.Get(key).Add(source.At(i).Get(key));
         }
-        var row = rows.At(i);
-        var times = metrics.Get(lang).Get("wall_ns");
-        Require(row.Get("wall_ns").AsLong() > 0, "unresolved browser timer " + lang);
-        times.Add(row.Get("wall_ns"));
         if (round == count - 1) {
-            double median = CompleteMedian(times).AsDouble();
-            metrics.Get(lang).Set("wall_ns_per_op", JsonValue.OfDouble(median / (double)row.Get("ops").AsLong()));
+            double ops = (double)rows.At(i).Get("ops").AsLong();
+            foreach (var key in ["wall_ns", "cpu_ns"]) {
+                m.Set(key + "_per_op", JsonValue.OfDouble(CompleteMedian(m.Get(key)).AsDouble() / ops));
+            }
+            m.Set("peak_mib", JsonValue.OfDouble(CompleteMedian(m.Get("sampled_rss_bytes")).AsDouble() / 1048576.0));
         }
     }
 }

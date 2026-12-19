@@ -7,12 +7,16 @@ def cpu_ticks():
     return int(fields[11]) + int(fields[12])
 
 
-def measure(workload, loops, warmup, *, procfs=True):
+def measure(workload, loops, warmup, *, procfs=True, mark=None):
     checksum = workload.run_batch(warmup)
     before = cpu_ticks() if procfs else None
+    if mark is not None:
+        mark("begin")
     start = time.perf_counter_ns()
     checksum += workload.run_batch(loops)
     elapsed = time.perf_counter_ns() - start
+    if mark is not None:
+        mark("end")
     if not procfs:
         return dict(checksum=checksum, output=workload.output, ops=workload.size * loops, wall_ns=elapsed)
     cpu = cpu_ticks() - before

@@ -12,8 +12,14 @@ export async function load({names}) {
         const vm = new Z42VM({fileResolver:name => packages.get(name), stdoutHandler(bytes) {
             const stamp = performance.now();
             const text = decoder.decode(bytes);
-            if (text.trim() === 'begin') start = stamp;
-            else if (text.trim() === 'end') end = stamp;
+            if (text.trim() === 'begin') {
+                globalThis.benchMark('begin');
+                start = performance.now();
+            }
+            else if (text.trim() === 'end') {
+                end = stamp;
+                globalThis.benchMark('end');
+            }
             else out += text;
         }});
         try {

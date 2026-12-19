@@ -24,7 +24,7 @@
 
 Linux x64 需要 tar、uname、getconf、可读的 procfs 和用于下载的 curl。使用 [根目录快速开始](../../README.md) 准备工具链。版本选择见[工具链说明](../../docs/toolchains.md)，构建和采样流程见[流水线](../../docs/pipeline.md)。
 
-在 GitHub Actions 的 **Summary** 查看对比表，或下载保留 30 天的 `benchmarks-<SHA>`，解压后打开 `index.html` 选择平台。本地 `ci` 写入 `artifacts/commit/`。两个平台的概览都可切换对比基准。Linux 展示时间和峰值内存，浏览器展示墙钟时间。点用例名跳至详情，展开原始读数可查输入摘要和计时刻度。版本趋势和运行稳定性也可按领域筛选。
+在 GitHub Actions 的 **Summary** 查看对比表，或下载保留 30 天的 `benchmarks-<SHA>`，解压后打开 `index.html` 选择平台。本地 `ci` 写入 `artifacts/commit/`。两个平台的概览都可切换对比基准。Linux 展示时间和峰值内存，浏览器展示渲染主线程 CPU、墙钟时间和渲染进程采样峰值 RSS。点用例名跳至详情，展开原始读数可查输入摘要和计时刻度。版本趋势和运行稳定性也可按领域筛选。
 
 ## SDK 使用反馈
 

@@ -7,7 +7,7 @@ string BrowserHost() { return "artifacts/dependencies/browser/"; }
 void PrepareBrowserHost() {
     var dir = BrowserHost();
     Directory.Create(dir);
-    foreach (var file in ["package.json", "package-lock.json", "bridge.mjs"]) {
+    foreach (var file in ["package.json", "package-lock.json", "bridge.mjs", "metrics.mjs", "calibrate.mjs"]) {
         File.WriteAllTextAtomic(dir + file, File.ReadAllText("tools/bench/platforms/browser/" + file));
     }
     new Process("npm").Arg("ci").Arg("--prefix").Arg(dir).Arg("--cache").Arg("artifacts/dependencies/npm")
@@ -19,6 +19,9 @@ void BuildBrowser(JsonValue plan, string digest) {
     var runtime = FetchArchive("https://github.com/z42-lang/z42/releases/download/nightly/z42-runtime-nightly-browser-wasm.tar.gz", digest, false);
     Require(File.ReadAllText(runtime + "/manifest.toml").Contains("profile = \"release\""), "need Release WASM");
     PrepareBrowserHost();
+    var probe = new Process("node").Arg(BrowserHost() + "calibrate.mjs").Timeout(60000).Run();
+    probe.EnsureSuccess();
+    Console.WriteLine("Chromium calibration " + probe.Stdout.Trim());
     BuildZ42("z42").Run().EnsureSuccess();
     var sdk = Installed(ReadLock(), plan.Get("dotnet_sdk").AsString());
     BuildCSharp(sdk, "publish").Arg("-r").Arg("browser-wasm").Arg("-p:CompressionEnabled=false").Run().EnsureSuccess();

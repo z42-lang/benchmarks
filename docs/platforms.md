@@ -9,13 +9,13 @@
 | 目标 | 运行时 | 指标与产物 |
 |---|---|---|
 | linux-x64 | Z42 解释与 JIT、.NET、CPython 独立进程 | CPU、墙钟、峰值 RSS，提供 HTML、JSON、Markdown、Z42 历史和稳定性 |
-| browser-wasm | Chromium 内的 Z42 解释器、.NET Wasm、Pyodide 嵌入 CPython | 墙钟 ns/操作，提供 report.html 和含各轮原值的 summary.json |
+| browser-wasm | Chromium 内的 Z42 解释器、.NET Wasm、Pyodide 嵌入 CPython | 渲染主线程 CPU、墙钟、渲染进程采样峰值 RSS，提供 report.html 和含各轮原值的 summary.json |
 
-浏览器无法可靠分离进程 CPU 和峰值内存。Wasm 线性内存容量也不能当作 RSS。两个平台共用概览、基准切换、用例卡片和原始读数。浏览器概览并排列出三种语言的墙钟时间比值，展开卡片可查每轮总耗时。浏览器暂不提供历史和稳定性页。
+两个平台共用概览、时间指标切换、基准切换和用例卡片。浏览器详情列出各轮 CPU 和墙钟总耗时、预热后 RSS、采样最高 RSS 和读数次数。浏览器暂不提供历史和稳定性页。
 
 ## 本地复现
 
-准备与 nightly 同一发布的 Linux x64 SDK、Node.js 22 或更新版本、npm、Chromium、jq 和 curl。所有命令从仓库根目录执行。CI 从一次发布查询中锁定 SDK、Wasm 归档摘要及 Z42 提交。手动运行时也请保持这三个值一致。
+在可读取 Chromium 渲染进程 `/proc/<pid>/status` 的 Linux 主机上准备与 nightly 同一发布的 Linux x64 SDK、Node.js 22 或更新版本、npm、Chromium、jq 和 curl。所有命令从仓库根目录执行。CI 从一次发布查询中锁定 SDK、Wasm 归档摘要及 Z42 提交。手动运行时也请保持这三个值一致。
 
 ```sh
 z42 run tools/bench --release -- prepare-ci
@@ -36,6 +36,14 @@ z42 run tools/bench --release --no-build -- site commit browser-wasm
 - [Z42 控制器](../tools/bench/src/browser/)负责构建、顺序调度、校验和报告。先通过全部正确性向量，再轮换三次，每轮轮换起始语言。每种语言每轮启动独立无头 Chromium，仅允许从内存路由加载本地文件。启动、加载、解析、预热和输出序列化均在计时外。
 - [浏览器宿主](../tools/bench/platforms/browser/)通过 Playwright 加载各语言适配器。Z42 使用官方 Release Wasm 和 Release 字节码。由于部分 Wasm 客户端时钟无法测得真实耗时，宿主在同步起止标记处读取 performance.now，包含两次标记间的少量调用开销。.NET 11 使用 Release 发布与 Stopwatch，未启用 AOT。Pyodide 加载共享 Python 注册表及用例，在嵌入的非调试 CPython 内使用 perf_counter_ns。
 - [Bundle](../tools/bench/src/Bundle.z42)按报告类型校验和发布文件。[Site](../tools/bench/src/Site.z42)核对 HEAD、平台和轮次，生成首页与返回链接。只接受本项目可信任务生成的报告。
+
+### Chromium 计量方法
+
+`chromium-thread-rss-v2` 在执行前校准当前主机。等待和忙循环各约 150 ms，检查线程 CPU 能否区分两者。再写满 64 MiB Wasm 线性内存，检查渲染进程 RSS 增量是否落在 56–72 MiB。校准、计时边界或结果校验失败都会阻止生成新报告。
+
+- **时间**。三种运行时在预热后用同步标记包围计时器和工作循环。CDP 只跟踪 User Timing，在同一渲染主线程上取两个 `tts` 之差，微秒转纳秒。用追踪的墙钟间隔交叉检查运行时的读数，允许 2 ms 或 10% 中较大者的偏差。主线程 CPU 包含少量标记和跨语言调用开销，排除等待和后台编译、并行 GC 等其他线程的工作。每轮保留 `cpu_ns` 和 `wall_ns`，以三轮中位数除以操作数。
+- **内存**。每个计时批次之后单独重跑同一批用例，逐例创建新浏览器上下文。通过页面标记定位渲染 PID 并核对进程类型。预热后和输出前用同步本地请求通知宿主读取 VmRSS，期间每 5 ms 尝试读取一次。两端读数都计入 `rss_samples`。记录 `baseline_rss_bytes` 与 `sampled_rss_bytes`，图表展示三个采样最高值的中位数（MiB）。内存轮同样校验输出、校验和及操作数，不将其耗时纳入计时轮。
+- **比较范围**。RSS 包含浏览器渲染开销、运行时、输入和共享驻留页。采样受调度和内核记账粒度影响，可能遗漏瞬时峰值。不能从两次 RSS 的差推算分配量，也不能用 Wasm 容量或 JavaScript 堆大小代替 RSS。请在同一平台和计量版本内比较，Linux 桌面报告使用进程 CPU 和 VmHWM。
 
 ## 接入后续平台
 

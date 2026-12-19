@@ -4,7 +4,9 @@ import { chromium } from 'playwright-core';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 
-const [manifest, plan] = process.argv.slice(2);
+import {timing, memory} from './metrics.mjs';
+
+const [manifest, plan, mode] = process.argv.slice(2);
 const assets = JSON.parse(await readFile(manifest, "utf8"));
 const files = new Map(Object.entries(assets.files));
 const sources = {};
@@ -13,7 +15,7 @@ for (const [name, path] of Object.entries(assets.sources)) {
 }
 
 const browser = await chromium.launch({executablePath: process.env.CHROME_BIN || '/usr/bin/chromium'});
-try {
+async function openPage() {
     const page = await browser.newPage({serviceWorkers: 'block'});
     page.on('console', msg => { if (msg.type() === 'error') console.error(msg.text()); });
     const types = {'.js':'text/javascript', '.mjs':'text/javascript', '.wasm':'application/wasm', '.json':'application/json'};
@@ -26,12 +28,34 @@ try {
         return route.fulfill({path:files.get(name), contentType:types[extname(name)] || 'application/octet-stream'});
     });
     await page.goto('https://bench.invalid/');
-    const result = await page.evaluate(async ({sources, names, requests}) => {
+    const version = await page.evaluate(async ({sources, names, mode}) => {
+        globalThis.benchMark = mode === 'time' ? phase => { performance.mark('bench:' + phase); } : () => {};
         const {load} = await import('/adapter.mjs');
         const {measure, version} = await load({sources, names});
-        return {version, rows:requests.map(r => JSON.parse(measure(r.case, JSON.stringify(r.input), r.loops, r.warmup)))};
-    }, {sources, names:[...files.keys()], requests:JSON.parse(await readFile(plan, 'utf8'))});
-    console.log(JSON.stringify({...result, browser:browser.version()}));
+        globalThis.run = requests => requests.map(r => JSON.parse(measure(r.case, JSON.stringify(r.input), r.loops, r.warmup)));
+        return version;
+    }, {sources, names:[...files.keys()], mode});
+    return {page, version};
+}
+
+try {
+    const requests = JSON.parse(await readFile(plan, 'utf8'));
+    const rows = [];
+    let version;
+    // Each RSS observation needs a fresh renderer, including a fresh Wasm heap.
+    for (const batch of mode === 'memory' ? requests.map(r => [r]) : [requests]) {
+        const current = await openPage();
+        const {page} = current;
+        version ??= current.version;
+        if (version !== current.version) throw Error('Runtime version changed');
+        const run = () => page.evaluate(input => globalThis.run(input), batch);
+        if (mode === 'memory') rows.push(await memory(browser, page, run));
+        else if (mode === 'time') rows.push(...await timing(browser, run));
+        else if (mode === 'verify') rows.push(...await run());
+        else throw Error('Unknown browser mode');
+        await page.close();
+    }
+    console.log(JSON.stringify({version, rows, browser:browser.version()}));
 } finally {
     await browser.close();
 }

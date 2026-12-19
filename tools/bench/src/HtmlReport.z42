@@ -94,6 +94,7 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
 </nav>
 """;
     bool browser = index.ContainsKey("browser");
+    bool wallOnly = browser && !index.ContainsKey("measurement");
     bool aggregate = index.ContainsKey("commit");
     var rounds = aggregate ? index.Get("rounds").AsLong().ToString() : "";
     var links = "";
@@ -104,15 +105,16 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
     html = html.Replace("{{repository}}", RepositoryLink())
         .Replace("{{platform}}", browser ? "Browser WebAssembly" : "Linux x64")
         .Replace("{{rounds}}", aggregate ? rounds + "轮中位数" : "单轮冒烟测试")
-        .Replace("{{time-inputs}}", browser ? "" : "<input id='cpu' type='radio' name='time' checked><input id='wall' type='radio' name='time'>")
-        .Replace("{{time-options}}", browser ? "<b>墙钟时间</b>" : "<label for='cpu'>CPU 时间</label><label for='wall'>墙钟时间</label>")
+        .Replace("{{time-inputs}}", wallOnly ? "" : "<input id='cpu' type='radio' name='time' checked><input id='wall' type='radio' name='time'>")
+        .Replace("{{time-options}}", wallOnly ? "<b>墙钟时间</b>" : "<label for='cpu'>" + (browser ? "主线程 CPU" : "CPU 时间") + "</label><label for='wall'>墙钟时间</label>")
         .Replace("{{links}}", links)
         .Replace("{{versions}}", Escape(ReportVersions(index)));
     var cases = index.Get("cases");
     html += AreaFilters(cases) + CaseOverview(cases) + "<div class='grid'>";
     for (int i = 0; i < cases.Length(); i++) html += CaseCard(cases.At(i), rounds);
     html += "</div><footer>时间按逻辑操作归一化。";
-    if (browser) html += "浏览器仅报告墙钟时间，无法可靠分离进程 CPU 时间和峰值内存。展开用例可查看每轮总耗时。";
+    if (wallOnly) html += "此版本只记录墙钟时间。";
+    else if (browser) html += "CPU 仅含渲染主线程。独立内存轮每 5 ms 采样渲染进程 RSS，含运行时和共享页，可能漏掉短时峰值。展开查看各轮读数。";
     else html += "CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString()
         + " 刻度，任一轮低于 10 刻度时不换算。峰值为独立内存轮的进程 VmHWM，含运行时和输入。仅供复测，不用于排名。"
         + (aggregate ? "" : "<br>运行 ID　" + Escape(index.Get("run").AsString()));
