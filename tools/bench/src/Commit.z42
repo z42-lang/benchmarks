@@ -2,7 +2,13 @@ namespace Bench;
 using Std.IO;
 using Std.Json;
 
-void PrepareCI() {
+void PrepareCI(string target) {
+    if (target == "browser-wasm") {
+        var browser = JsonValue.Parse(File.ReadAllText("profiles/browser-wasm.json"));
+        Toolchains(browser.Get("dotnet_sdk").AsString(), false);
+        return;
+    }
+    Require(target == "linux-x64", "unknown CI target " + target);
     var plan = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.smoke.json"));
     foreach (var key in ["z42", "dotnet_sdk", "dotnet", "python"]) {
         Toolchains(plan.Get(key).AsString(), false);

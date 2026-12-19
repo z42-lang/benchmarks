@@ -10,7 +10,7 @@
 | list | 列出 Linux x64 锁定包 |
 | fetch 包名 | 按锁文件下载、校验、解压并探测一个版本 |
 | probe [包名] | 只探测指定包的版本和库路径。省略包名时检查全部锁定包，首个缺失项会终止检查 |
-| prepare-ci | 下载并校验 CI 所需的四个锁定包 |
+| prepare-ci [target] | 默认准备 linux-x64 的四个包。browser-wasm 只准备 .NET SDK，其余依赖由 browser 安装 |
 | ci | 按当前 HEAD 完成轮换，写入 artifacts/commit/ |
 | browser | 在独立 Chromium 进程中验证和轮换三个嵌入式运行时，见[平台说明](../../docs/platforms.md) |
 | site commit browser-wasm | 校验两份报告并生成平台首页 |

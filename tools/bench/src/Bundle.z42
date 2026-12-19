@@ -17,6 +17,11 @@ string[] BundleFiles(JsonValue target) {
 
 void ValidateBundle(JsonValue target, JsonValue data, string src, string revision) {
     var id = target.Get("id").AsString();
+    var revisionZ42 = Environment.GetEnvironmentVariable("Z42_COMMIT", "");
+    if (revisionZ42 != "") Require(data.Get("z42_commit").AsString() == revisionZ42, "wrong Z42 revision for " + id);
+    var digestKey = id == "browser-wasm" ? "Z42_WASM_SHA256" : "Z42_NIGHTLY_SHA256";
+    var digest = Environment.GetEnvironmentVariable(digestKey, "");
+    if (digest != "") Require(data.Get("z42_sha256").AsString() == digest, "wrong Z42 archive for " + id);
     foreach (var name in BundleFiles(target)) {
         Require(File.ReadAllText(src + name).Trim() != "", "empty " + name);
     }
