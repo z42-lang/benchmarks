@@ -9,13 +9,15 @@ static class Runner
         return long.Parse(fields[11]) + long.Parse(fields[12]);
     }
 
-    public static object Measure(IWorkload workload, int loops, int warmup)
+    public static object Measure(IWorkload workload, int loops, int warmup, Action<string>? mark = null)
     {
         long checksum = workload.RunBatch(warmup);
         long before = OperatingSystem.IsBrowser() ? 0 : CpuTicks();
+        mark?.Invoke("begin");
         long start = Stopwatch.GetTimestamp();
         checksum += workload.RunBatch(loops);
         long elapsed = (long)Stopwatch.GetElapsedTime(start).TotalNanoseconds;
+        mark?.Invoke("end");
         if (OperatingSystem.IsBrowser())
             return new { checksum, output = workload.Output, ops = workload.Size * loops, wall_ns = elapsed };
         long cpu = CpuTicks() - before;

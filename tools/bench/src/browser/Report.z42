@@ -2,7 +2,27 @@ namespace Bench;
 using Std.IO;
 using Std.Json;
 
+void CheckBrowserMetric(JsonValue metric, long ops) {
+    foreach (var key in ["wall_ns", "cpu_ns", "baseline_rss_bytes", "sampled_rss_bytes", "rss_samples"]) {
+        var values = metric.Get(key);
+        Require(values.IsArray() && values.Length() == 3, "missing browser samples " + key);
+        for (int j = 0; j < 3; j++) Require(values.At(j).AsLong() > 0, "invalid browser sample " + key);
+    }
+    for (int j = 0; j < 3; j++) {
+        Require(metric.Get("rss_samples").At(j).AsLong() >= 2 &&
+            metric.Get("sampled_rss_bytes").At(j).AsLong() >= metric.Get("baseline_rss_bytes").At(j).AsLong(),
+            "invalid renderer RSS");
+    }
+    foreach (var key in ["wall_ns", "cpu_ns"]) {
+        double value = CompleteMedian(metric.Get(key)).AsDouble() / (double)ops;
+        Require(Math.Abs(value - metric.Get(key + "_per_op").AsDouble()) < 0.000001, "invalid browser median " + key);
+    }
+    double peak = CompleteMedian(metric.Get("sampled_rss_bytes")).AsDouble() / 1048576.0;
+    Require(Math.Abs(peak - metric.Get("peak_mib").AsDouble()) < 0.000001, "invalid browser RSS median");
+}
+
 void CheckBrowserReport(JsonValue report) {
+    Require(report.Get("measurement").AsString() == "chromium-thread-rss-v2", "wrong browser measurement");
     CheckNightlyHash(report.Get("z42_sha256").AsString());
     var cases = report.Get("cases");
     var plan = PlatformPlan("browser-wasm").Get("cases");
@@ -15,12 +35,7 @@ void CheckBrowserReport(JsonValue report) {
         long ops = item.Get("elements").AsLong() * item.Get("iterations").AsLong();
         Require(ops > 0, "invalid browser operation count");
         foreach (var lang in ModeKeys(false, false)) {
-            var metric = item.Get("metrics").Get(lang);
-            var times = metric.Get("wall_ns");
-            Require(times.Length() == 3, "missing browser samples");
-            for (int j = 0; j < 3; j++) Require(times.At(j).AsLong() > 0, "invalid browser time");
-            double value = CompleteMedian(times).AsDouble() / (double)ops;
-            Require(Math.Abs(value - metric.Get("wall_ns_per_op").AsDouble()) < 0.000001, "invalid browser median");
+            CheckBrowserMetric(item.Get("metrics").Get(lang), ops);
         }
     }
 }
@@ -38,6 +53,7 @@ JsonValue BrowserReport(JsonValue cases, string digest) {
     report.Set("versions", JsonValue.OfObject());
     var modes = ModeKeys(false, false);
     report.Set("rounds", JsonValue.OfLong(modes.Length));
+    report.Set("measurement", JsonValue.OfString("chromium-thread-rss-v2"));
     report.Set("cases", cases);
     return report;
 }
@@ -57,21 +73,32 @@ void CheckBrowserContract() {
         foreach (var key in ["case", "elements", "warmup"]) SameField(plan.At(i), desktop.At(i), key, "shared catalog");
     }
     var cases = JsonValue.Parse("""[{"case":"basic.test","title":"A & B","track":"matched","elements":2,"iterations":1,"unit":"element","input_sha256":"sample","metrics":{}}]""");
-    var rows = JsonValue.Parse("""[{"ops":2,"wall_ns":18}]""");
+    var rows = JsonValue.Parse("""[{"ops":2,"wall_ns":18,"cpu_ns":4,"baseline_rss_bytes":1048576,"sampled_rss_bytes":2097152,"rss_samples":3}]""");
     foreach (var lang in ModeKeys(false, false)) {
-        CollectBrowserSamples(cases, rows, lang, 0, 3);
+        CollectBrowserSamples(cases, rows, rows, lang, 0, 3);
         rows.At(0).Set("wall_ns", JsonValue.OfLong(4));
-        CollectBrowserSamples(cases, rows, lang, 1, 3);
+        CollectBrowserSamples(cases, rows, rows, lang, 1, 3);
         rows.At(0).Set("wall_ns", JsonValue.OfLong(10));
-        CollectBrowserSamples(cases, rows, lang, 2, 3);
-        Require(cases.At(0).Get("metrics").Get(lang).Get("wall_ns_per_op").AsDouble() == 5.0, "browser median");
+        CollectBrowserSamples(cases, rows, rows, lang, 2, 3);
+        var metric = cases.At(0).Get("metrics").Get(lang);
+        CheckBrowserMetric(metric, 2);
+        Require(metric.Get("wall_ns_per_op").AsDouble() == 5.0 && metric.Get("cpu_ns_per_op").AsDouble() == 2.0 &&
+            metric.Get("peak_mib").AsDouble() == 2.0, "browser medians");
         rows.At(0).Set("wall_ns", JsonValue.OfLong(18));
     }
     var report = JsonValue.Parse("""{"versions":{"python":"Pyodide","csharp":".NET"},"browser":"test","rounds":3,"commit":"abc","z42_commit":"def"}""");
+    var legacy = JsonValue.OfObject();
+    foreach (var lang in ModeKeys(false, false)) legacy.Set(lang, JsonValue.Parse("""{"wall_ns":[18,4,10],"wall_ns_per_op":5}"""));
+    var oldCases = JsonValue.Parse(JsonValue.Stringify(cases));
+    oldCases.At(0).Set("metrics", legacy);
+    report.Set("cases", oldCases);
+    var oldHtml = HtmlReport(report);
+    Require(oldHtml.Contains("第 3 轮 · ns") && !oldHtml.Contains("主线程 CPU"), "legacy wall-only report");
+    report.Set("measurement", JsonValue.OfString("chromium-thread-rss-v2"));
     report.Set("cases", cases);
     var html = HtmlReport(report);
     Require(html.Contains("A &amp; B") && html.Contains("vs-python selected'>1</span>") && !html.Contains("JIT"), "browser HTML");
-    Require(html.Contains("用例概览") && html.Contains("#case-basic.test") && html.Contains("第 3 轮 · ns"), "browser details");
+    Require(html.Contains("用例概览") && html.Contains("#case-basic.test") && html.Contains("采样峰值 RSS") && html.Contains("主线程 CPU"), "browser details");
     Require(html.Contains("for=\"cs\"") && !html.Contains("CPU 刻度") && !html.Contains("峰值字节") && !html.Contains("history.html"), "browser metrics");
     Require(PlatformNav(html, "../../index.html").Contains("../../index.html"), "browser navigation");
 }

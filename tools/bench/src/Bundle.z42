@@ -6,7 +6,7 @@ using Std.Json;
 // any additional checks needed before publishing them.
 bool HasHistory(JsonValue target) {
     var kind = target.Get("report").AsString();
-    Require(kind == "desktop-history" || kind == "browser-wall", "unknown report type " + kind);
+    Require(kind == "desktop-history" || kind == "browser-metrics", "unknown report type " + kind);
     return kind == "desktop-history";
 }
 
@@ -21,6 +21,7 @@ void ValidateBundle(JsonValue target, JsonValue data, string src, string revisio
         Require(File.ReadAllText(src + name).Trim() != "", "empty " + name);
     }
     if (!HasHistory(target)) {
+        SameField(target, data, "measurement", id);
         CheckBrowserReport(data);
         return;
     }

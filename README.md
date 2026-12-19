@@ -1,6 +1,6 @@
 # z42 Benchmarks
 
-在 Linux x64 和 Browser Wasm 上对比 Z42、C# 和 Python。Linux 还包括 Z42 JIT、CPU 时间与峰值内存。
+在 Linux x64 和 Browser Wasm 上对比 Z42、C# 和 Python。两端均报告 CPU、墙钟时间和内存。浏览器测量渲染主线程 CPU 和渲染进程采样峰值 RSS，Linux 还包括 Z42 JIT。
 
 **[平台首页](https://z42-lang.github.io/benchmarks/)** · [Browser Wasm](https://z42-lang.github.io/benchmarks/platforms/browser-wasm/report.html) · **[Linux x64](https://z42-lang.github.io/benchmarks/report.html)** · [Z42 版本趋势](https://z42-lang.github.io/benchmarks/history.html) · [运行稳定性](https://z42-lang.github.io/benchmarks/stability.html) · [CI 记录](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml)
 

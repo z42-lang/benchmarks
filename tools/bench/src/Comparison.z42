@@ -103,6 +103,21 @@ string Chart(JsonValue metrics, string key, string title, string style) {
     return html + "</div>";
 }
 
+string BrowserReadings(JsonValue metrics) {
+    var html = "<th>轮次</th><th>主线程 CPU ns</th><th>墙钟 ns</th><th>预热后 RSS 字节</th><th>采样峰值 RSS 字节</th><th>采样次数</th></tr>";
+    foreach (var lang in MetricKeys(metrics)) {
+        var row = metrics.Get(lang);
+        for (int j = 0; j < row.Get("wall_ns").Length(); j++) {
+            html += "<tr><td>" + Label(lang) + "</td><td>" + (j + 1).ToString() + "</td>";
+            foreach (var key in ["cpu_ns", "wall_ns", "baseline_rss_bytes", "sampled_rss_bytes", "rss_samples"]) {
+                html += "<td>" + row.Get(key).At(j).AsLong().ToString() + "</td>";
+            }
+            html += "</tr>";
+        }
+    }
+    return html;
+}
+
 string CaseCard(JsonValue item, string rounds) {
     var name = item.Get("case").AsString();
     var metrics = item.Get("metrics");
@@ -116,27 +131,31 @@ string CaseCard(JsonValue item, string rounds) {
     long ops = item.ContainsKey("ops") ? item.Get("ops").AsLong() : item.Get("elements").AsLong() * item.Get("iterations").AsLong();
     var html = "<article id='case-" + Escape(name) + "'" + AreaTag(item) + "><header><h2>" + CaseTitle(item) + "</h2><small>" + group + "</small></header>"
         + "<code>" + Escape(name) + "</code><section>";
-    if (cpu) html += Chart(metrics, "cpu_ns_per_op", "CPU 时间 · ns/op", "cpu");
+    bool traced = first.ContainsKey("sampled_rss_bytes");
+    if (cpu) html += Chart(metrics, "cpu_ns_per_op", traced ? "主线程 CPU · ns/op" : "CPU 时间 · ns/op", "cpu");
     html += Chart(metrics, "wall_ns_per_op", "墙钟时间 · ns/op", "wall");
-    if (memory) html += Chart(metrics, "peak_mib", "峰值内存 · MiB", "memory");
+    if (memory) html += Chart(metrics, "peak_mib", traced ? "采样峰值 RSS · MiB" : "峰值内存 · MiB", "memory");
     html += "</section><details><summary>" + (rounds != "" ? rounds + "轮中位数 · " : "原始读数 · ") + ops.ToString()
         + " " + Escape(item.Get("unit").AsString()) + "</summary><div class='scroll'><table><tr><th>语言</th>";
-    if (cpu) html += "<th>CPU 刻度</th>";
-    if (samples) {
-        for (int i = 0; i < first.Get("wall_ns").Length(); i++) html += "<th>第 " + (i + 1).ToString() + " 轮 · ns</th>";
-    } else html += "<th>墙钟 ns</th>";
-    if (memory) html += "<th>峰值字节</th>";
-    html += "</tr>";
-    foreach (var lang in modes) {
-        var row = metrics.Get(lang);
-        html += "<tr><td>" + Label(lang) + "</td>";
-        if (cpu) html += "<td>" + JsonValue.Stringify(row.Get("cpu_ticks")) + "</td>";
-        var wall = row.Get("wall_ns");
+    if (traced) html += BrowserReadings(metrics);
+    else {
+        if (cpu) html += "<th>CPU 刻度</th>";
         if (samples) {
-            for (int j = 0; j < wall.Length(); j++) html += "<td>" + JsonValue.Stringify(wall.At(j)) + "</td>";
-        } else html += "<td>" + JsonValue.Stringify(wall) + "</td>";
-        if (memory) html += "<td>" + JsonValue.Stringify(row.Get("peak_rss_bytes")) + "</td>";
+            for (int i = 0; i < first.Get("wall_ns").Length(); i++) html += "<th>第 " + (i + 1).ToString() + " 轮 · ns</th>";
+        } else html += "<th>墙钟 ns</th>";
+        if (memory) html += "<th>峰值字节</th>";
         html += "</tr>";
+        foreach (var lang in modes) {
+            var row = metrics.Get(lang);
+            html += "<tr><td>" + Label(lang) + "</td>";
+            if (cpu) html += "<td>" + JsonValue.Stringify(row.Get("cpu_ticks")) + "</td>";
+            var wall = row.Get("wall_ns");
+            if (samples) {
+                for (int j = 0; j < wall.Length(); j++) html += "<td>" + JsonValue.Stringify(wall.At(j)) + "</td>";
+            } else html += "<td>" + JsonValue.Stringify(wall) + "</td>";
+            if (memory) html += "<td>" + JsonValue.Stringify(row.Get("peak_rss_bytes")) + "</td>";
+            html += "</tr>";
+        }
     }
     return html + "</table></div><code>输入 SHA-256 · " + Escape(item.Get("input_sha256").AsString()) + "</code></details><a class=back href='#overview'>返回概览 ↑</a></article>";
 }

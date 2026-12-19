@@ -81,12 +81,13 @@ string CaseOverview(JsonValue cases) {
     var modes = MetricKeys(first);
     bool cpu = first.Get(modes[0]).ContainsKey("cpu_ns_per_op");
     bool memory = first.Get(modes[0]).ContainsKey("peak_mib");
+    bool sampled = first.Get(modes[0]).ContainsKey("sampled_rss_bytes");
     var html = "<details class='overview' open><summary>用例概览 · 相对值</summary><div class='scroll'><table><thead><tr><th scope=col>用例</th>";
     foreach (var lang in modes) {
-        if (memory && PackageKey(lang) != "z42") continue;
+        if (memory && !sampled && PackageKey(lang) != "z42") continue;
         html += "<th scope=col>" + Label(lang) + "<br>" + (cpu ? "<span class=cpu>CPU</span>" : "")
             + "<span class=wall>墙钟</span></th>";
-        if (memory) html += "<th scope=col>" + Label(lang) + "<br>峰值内存</th>";
+        if (memory) html += "<th scope=col>" + Label(lang) + (sampled ? "<br>采样峰值 RSS</th>" : "<br>峰值内存</th>");
     }
     html += "</tr></thead><tbody>";
     for (int i = 0; i < cases.Length(); i++) {
@@ -95,7 +96,7 @@ string CaseOverview(JsonValue cases) {
         var id = Escape(item.Get("case").AsString());
         html += "<tr" + AreaTag(item) + "><th scope=row><a href='#case-" + id + "'>" + CaseTitle(item) + "</a></th>";
         foreach (var lang in modes) {
-            if (memory && PackageKey(lang) != "z42") continue;
+            if (memory && !sampled && PackageKey(lang) != "z42") continue;
             html += "<td>";
             if (cpu) html += OverviewValue(metrics, lang, "cpu_ns_per_op", "cpu");
             html += OverviewValue(metrics, lang, "wall_ns_per_op", "wall") + "</td>";

@@ -33,15 +33,16 @@ void BrowserBench() {
     File.WriteAllText(path, JsonValue.Stringify(verify));
     foreach (var lang in modes) {
         Console.WriteLine("browser verify " + lang);
-        BrowserBatch(lang, path, verify, answers, report);
+        BrowserBatch(lang, "verify", path, verify, answers, report);
     }
     File.WriteAllText(path, JsonValue.Stringify(timing));
     for (int round = 0; round < modes.Length; round++) {
         for (int p = 0; p < modes.Length; p++) {
             var lang = modes[(round + p) % modes.Length];
             Console.WriteLine("browser round " + round.ToString() + " " + lang);
-            var rows = BrowserBatch(lang, path, timing, expected, report);
-            CollectBrowserSamples(cases, rows, lang, round, modes.Length);
+            var rows = BrowserBatch(lang, "time", path, timing, expected, report);
+            var rss = BrowserBatch(lang, "memory", path, timing, expected, report);
+            CollectBrowserSamples(cases, rows, rss, lang, round, modes.Length);
         }
     }
     SaveBrowser(report);
