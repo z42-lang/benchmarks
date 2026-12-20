@@ -19,6 +19,6 @@
     "abi": "WebAssembly",
     "mode": "embedded",
     "report": "browser-metrics",
-    "measurement": "chromium-thread-rss-v2"
+    "measurement": "chromium-thread-rss-v3"
   }
 ]

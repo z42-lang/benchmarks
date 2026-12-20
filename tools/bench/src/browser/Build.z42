@@ -25,5 +25,5 @@ void BuildBrowser(JsonValue plan, string digest) {
     BuildZ42("z42").Run().EnsureSuccess();
     var sdk = Installed(ReadLock(), plan.Get("dotnet_sdk").AsString());
     BuildCSharp(sdk, "publish").Arg("-r").Arg("browser-wasm").Arg("-p:CompressionEnabled=false").Run().EnsureSuccess();
-    foreach (var variant in ModeKeys(false, false)) BrowserAssets(variant, runtime);
+    foreach (var variant in BrowserModes()) BrowserAssets(variant, runtime);
 }

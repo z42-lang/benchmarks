@@ -63,7 +63,7 @@ string AreaFilters(JsonValue cases) {
 // Use the same ratio and precision rules as the detailed charts.
 string OverviewValue(JsonValue metrics, string lang, string key, string style) {
     var html = "";
-    foreach (var basis in ["python", "csharp"]) {
+    foreach (var basis in ComparisonBases(metrics)) {
         var value = metrics.Get(lang).Get(key);
         var base = metrics.Get(basis).Get(key);
         var color = "";
@@ -85,9 +85,9 @@ string CaseOverview(JsonValue cases) {
     var html = "<details class='overview' open><summary>用例概览 · 相对值</summary><div class='scroll'><table><thead><tr><th scope=col>用例</th>";
     foreach (var lang in modes) {
         if (memory && !sampled && PackageKey(lang) != "z42") continue;
-        html += "<th scope=col>" + Label(lang) + "<br>" + (cpu ? "<span class=cpu>CPU</span>" : "")
+        html += "<th scope=col>" + ModeLabel(first, lang) + "<br>" + (cpu ? "<span class=cpu>CPU</span>" : "")
             + "<span class=wall>墙钟</span></th>";
-        if (memory) html += "<th scope=col>" + Label(lang) + (sampled ? "<br>采样峰值 RSS</th>" : "<br>峰值内存</th>");
+        if (memory) html += "<th scope=col>" + ModeLabel(first, lang) + (sampled ? "<br>采样峰值 RSS</th>" : "<br>峰值内存</th>");
     }
     html += "</tr></thead><tbody>";
     for (int i = 0; i < cases.Length(); i++) {

@@ -9,7 +9,7 @@ void BrowserBench() {
     BuildBrowser(plan, digest);
     var cases = plan.Get("cases");
     var report = BrowserReport(cases, digest);
-    var modes = ModeKeys(false, false);
+    var modes = BrowserModes();
     var verify = JsonValue.OfArray();
     var answers = JsonValue.OfArray();
     var pythonVerify = JsonValue.OfArray();

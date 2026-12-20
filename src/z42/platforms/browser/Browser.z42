@@ -5,7 +5,12 @@ using Std.IO;
 // The browser host timestamps these synchronous callbacks with performance.now.
 // The WASM guest clock cannot supply elapsed wall time on every runtime.
 JsonValue MeasureBrowser(Workload workload, int loops, int warmup) {
+    Console.WriteLine("warmup");
     long checksum = workload.RunBatch(warmup);
+    for (int i = 0; i < 2; i++) {
+        Console.WriteLine("warmup");
+        if (workload.RunBatch(warmup) != checksum) throw new ArgumentException("unstable warmup result");
+    }
     Console.WriteLine("begin");
     checksum += workload.RunBatch(loops);
     Console.WriteLine("end");

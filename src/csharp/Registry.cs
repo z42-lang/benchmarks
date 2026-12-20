@@ -5,10 +5,12 @@ static class Registry
     public static IWorkload Prepare(string id, JsonElement input) => id switch
     {
         "basic.int_sum" => new IntSumCase(input),
+        "basic.int_sum_wide" => new IntSumCase(input),
         "language.virtual_call" => new VirtualCallCase(input),
         "algorithm.binary_search" => new BinarySearchCase(input),
         "stdlib.list_append" => new ListAppendCase(input),
         "basic.positive_sum" => new PositiveSumCase(input),
+        "basic.positive_sum_sparse" => new PositiveSumCase(input),
         "basic.field_sum" => new FieldSumCase(input),
         "basic.prefix_sum" => new PrefixSumCase(input),
         "language.direct_call" => new DirectCallCase(input),
@@ -25,6 +27,7 @@ static class Registry
         "basic.double_square_sum" => new DoubleSquareSumCase(input),
         "language.recursive_sum" => new RecursiveSumCase(input),
         "stdlib.hashset_contains" => new HashSetContainsCase(input),
+        "stdlib.hashset_contains_large" => new HashSetContainsCase(input),
         "algorithm.linear_search" => new LinearSearchCase(input),
         _ => throw new ArgumentException(id)
     };

@@ -20,10 +20,12 @@ from cases.stdlib.list_append import ListAppendCase
 
 CASES = {
     "basic.int_sum": IntSumCase,
+    "basic.int_sum_wide": IntSumCase,
     "language.virtual_call": VirtualCallCase,
     "algorithm.binary_search": BinarySearchCase,
     "stdlib.list_append": ListAppendCase,
     "basic.positive_sum": PositiveSumCase,
+    "basic.positive_sum_sparse": PositiveSumCase,
     "basic.field_sum": FieldSumCase,
     "basic.prefix_sum": PrefixSumCase,
     "language.direct_call": DirectCallCase,
@@ -37,5 +39,6 @@ CASES = {
     "basic.double_square_sum": DoubleSquareSumCase,
     "language.recursive_sum": RecursiveSumCase,
     "stdlib.hashset_contains": HashSetContainsCase,
+    "stdlib.hashset_contains_large": HashSetContainsCase,
     "algorithm.linear_search": LinearSearchCase,
 }

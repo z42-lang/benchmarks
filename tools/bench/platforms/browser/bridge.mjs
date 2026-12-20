@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 
-import {timing, memory} from './metrics.mjs';
+import {timing, memory, BoundaryMismatch} from './metrics.mjs';
 
 const [manifest, plan, mode] = process.argv.slice(2);
 const assets = JSON.parse(await readFile(manifest, "utf8"));
@@ -28,34 +28,67 @@ async function openPage() {
         return route.fulfill({path:files.get(name), contentType:types[extname(name)] || 'application/octet-stream'});
     });
     await page.goto('https://bench.invalid/');
-    const version = await page.evaluate(async ({sources, names, mode}) => {
-        globalThis.benchMark = mode === 'time' ? phase => { performance.mark('bench:' + phase); } : () => {};
+    const info = await page.evaluate(async ({sources, names, mode, variant}) => {
+        const starts = [];
+        globalThis.benchMark = phase => {
+            if (phase === 'warmup' || phase === 'begin') starts.push(performance.now());
+            if (phase !== 'warmup' && mode === 'time') performance.mark('bench:' + phase);
+        };
         const {load} = await import('/adapter.mjs');
-        const {measure, version} = await load({sources, names});
-        globalThis.run = requests => requests.map(r => JSON.parse(measure(r.case, JSON.stringify(r.input), r.loops, r.warmup)));
-        return version;
-    }, {sources, names:[...files.keys()], mode});
-    return {page, version};
+        const {measure, version, jiterpreter} = await load({sources, names, variant});
+        globalThis.run = requests => requests.map(r => {
+            starts.length = 0;
+            const row = JSON.parse(measure(r.case, JSON.stringify(r.input), r.loops, r.warmup));
+            if (mode === 'time') {
+                if (starts.length !== 4) throw Error('Missing warmup intervals');
+                row.warmup_ns = starts.slice(1).map((end, i) => Math.round((end - starts[i]) * 1e6));
+            }
+            return row;
+        });
+        return {version, jiterpreter};
+    }, {sources, names:[...files.keys()], mode, variant:assets.variant});
+    return {page, ...info};
 }
 
 try {
     const requests = JSON.parse(await readFile(plan, 'utf8'));
     const rows = [];
-    let version;
-    // Each RSS observation needs a fresh renderer, including a fresh Wasm heap.
-    for (const batch of mode === 'memory' ? requests.map(r => [r]) : [requests]) {
-        const current = await openPage();
-        const {page} = current;
-        version ??= current.version;
-        if (version !== current.version) throw Error('Runtime version changed');
-        const run = () => page.evaluate(input => globalThis.run(input), batch);
-        if (mode === 'memory') rows.push(await memory(browser, page, run));
-        else if (mode === 'time') rows.push(...await timing(browser, run));
-        else if (mode === 'verify') rows.push(...await run());
-        else throw Error('Unknown browser mode');
-        await page.close();
+    let version, jiterpreter;
+    // Only correctness vectors may share runtime state across cases.
+    for (const batch of mode === 'verify' ? [requests] : requests.map(r => [r])) {
+        const rejected = [];
+        const context = assets.variant + ' ' + mode + ' ' + batch[0].case;
+        for (;;) {
+            const current = await openPage();
+            const {page} = current;
+            version ??= current.version;
+            jiterpreter ??= current.jiterpreter;
+            if (version !== current.version) throw Error('Runtime version changed');
+            const run = () => page.evaluate(input => globalThis.run(input), batch);
+            try {
+                if (mode === 'memory') rows.push(await memory(browser, page, run));
+                else if (mode === 'time') {
+                    const [row] = await timing(browser, run);
+                    for (const attempt of rejected) {
+                        for (const key of ['ops', 'checksum', 'output']) {
+                            if (JSON.stringify(attempt.row[key]) !== JSON.stringify(row[key]))
+                                throw Error('Inconsistent result on retry: ' + key);
+                        }
+                    }
+                    rows.push({...row, rejected:rejected.map(e => e.readings)});
+                } else if (mode === 'verify') rows.push(...await run());
+                else throw Error('Unknown browser mode');
+                break;
+            } catch (error) {
+                if (!(error instanceof BoundaryMismatch) || rejected.length >= 2)
+                    throw Error(context + ': ' + error.message, {cause:error});
+                rejected.push(error);
+            } finally {
+                await page.close();
+            }
+        }
     }
-    console.log(JSON.stringify({version, rows, browser:browser.version()}));
+    console.log(JSON.stringify({version, jiterpreter, rows, browser:browser.version()}));
 } finally {
     await browser.close();
 }

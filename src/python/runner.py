@@ -8,7 +8,14 @@ def cpu_ticks():
 
 
 def measure(workload, loops, warmup, *, procfs=True, mark=None):
+    if mark is not None:
+        mark("warmup")
     checksum = workload.run_batch(warmup)
+    if mark is not None:
+        for _ in range(2):
+            mark("warmup")
+            if workload.run_batch(warmup) != checksum:
+                raise ValueError("Unstable warmup result")
     before = cpu_ticks() if procfs else None
     if mark is not None:
         mark("begin")

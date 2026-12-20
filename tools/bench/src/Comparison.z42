@@ -50,7 +50,9 @@ string ReportVersions(JsonValue index) {
     if (index.ContainsKey("browser")) {
         var versions = index.Get("versions");
         return "Chromium " + index.Get("browser").AsString() + " · Release　 Z42 解释执行 " + index.Get("z42_commit").AsString()
-            + "　 C# · " + versions.Get("csharp").AsString() + "　 " + versions.Get("python").AsString();
+            + "　 C# · " + versions.Get("csharp").AsString()
+            + (versions.ContainsKey("csharp-interp") ? " · Mono 解释 / 默认（Jiterpreter）" : "")
+            + "　 " + versions.Get("python").AsString();
     }
     var metrics = index.Get("cases").At(0).Get("metrics");
     var runtime = metrics.Get("csharp").Get("version").AsString().Replace("dotnet-runtime-", ".NET ");
@@ -88,12 +90,12 @@ string Chart(JsonValue metrics, string key, string title, string style) {
         + "<div class='measurement columns'><span>配置</span><span>实测</span><span>相对值</span></div>";
     foreach (var lang in MetricKeys(metrics)) {
         var v = metrics.Get(lang).Get(key);
-        var label = Label(lang);
+        var label = ModeLabel(metrics, lang);
         var number = v.IsNull() ? "精度不足" : Escape(Display(v.AsDouble()));
         var width = v.IsNull() || largest == 0.0 ? "0" : Math.Round(100.0 * v.AsDouble() / largest, 3).ToString();
         html += "<div class='measurement " + lang + "'><span>" + label + "</span><i><b style='width:"
             + width + "%'></b></i><strong>" + number + "</strong>";
-        foreach (var refName in ["csharp", "python"]) {
+        foreach (var refName in ComparisonBases(metrics)) {
             var relative = Ratio(metrics, lang, refName, key);
             var selected = lang == refName && !v.IsNull() ? " selected" : "";
             html += "<span class='relative vs-" + refName + selected + "'>" + Escape(relative) + "</span>";
@@ -104,13 +106,20 @@ string Chart(JsonValue metrics, string key, string title, string style) {
 }
 
 string BrowserReadings(JsonValue metrics) {
-    var html = "<th>轮次</th><th>主线程 CPU ns</th><th>墙钟 ns</th><th>预热后 RSS 字节</th><th>采样峰值 RSS 字节</th><th>采样次数</th></tr>";
+    bool diagnostics = metrics.Get("csharp").ContainsKey("warmup_ns");
+    var html = "<th>轮次</th><th>主线程 CPU ns</th><th>墙钟 ns</th><th>预热后 RSS 字节</th><th>采样峰值 RSS 字节</th><th>采样次数</th>";
+    html += diagnostics ? "<th>内部墙钟 ns</th><th>重测次数</th><th>预热</th><th>三段预热 ns</th></tr>" : "</tr>";
     foreach (var lang in MetricKeys(metrics)) {
         var row = metrics.Get(lang);
         for (int j = 0; j < row.Get("wall_ns").Length(); j++) {
-            html += "<tr><td>" + Label(lang) + "</td><td>" + (j + 1).ToString() + "</td>";
+            html += "<tr><td>" + ModeLabel(metrics, lang) + "</td><td>" + (j + 1).ToString() + "</td>";
             foreach (var key in ["cpu_ns", "wall_ns", "baseline_rss_bytes", "sampled_rss_bytes", "rss_samples"]) {
                 html += "<td>" + row.Get(key).At(j).AsLong().ToString() + "</td>";
+            }
+            if (diagnostics) {
+                html += "<td>" + row.Get("guest_wall_ns").At(j).AsLong().ToString() + "</td><td>" + row.Get("rejected").At(j).Length().ToString() + "</td>";
+                var windows = row.Get("warmup_ns").At(j);
+                html += "<td>" + WarmupStatus(windows) + "</td><td>" + JsonValue.Stringify(windows) + "</td>";
             }
             html += "</tr>";
         }

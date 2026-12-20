@@ -2,13 +2,41 @@ namespace Bench;
 using Std.IO;
 using Std.Json;
 
+string WarmupStatus(JsonValue windows) {
+    Require(windows.IsArray() && windows.Length() == 3, "missing warmup windows");
+    long a = windows.At(1).AsLong();
+    long b = windows.At(2).AsLong();
+    Require(windows.At(0).AsLong() >= 0 && a >= 0 && b >= 0, "invalid warmup time");
+    if (a < 1000000 || b < 1000000) return "过短";
+    if (a * 5 > b * 6 || b * 5 > a * 6) return "波动";
+    return "平稳";
+}
+
+bool ClocksAgree(long wall, long guest) {
+    long difference = wall > guest ? wall - guest : guest - wall;
+    return difference <= 2000000 || difference * 10 <= guest;
+}
+
 void CheckBrowserMetric(JsonValue metric, long ops) {
-    foreach (var key in ["wall_ns", "cpu_ns", "baseline_rss_bytes", "sampled_rss_bytes", "rss_samples"]) {
+    int rounds = BrowserModes().Length;
+    var windows = metric.Get("warmup_ns");
+    Require(windows.IsArray() && windows.Length() == rounds, "missing warmup diagnostics");
+    foreach (var key in ["wall_ns", "cpu_ns", "guest_wall_ns", "baseline_rss_bytes", "sampled_rss_bytes", "rss_samples"]) {
         var values = metric.Get(key);
-        Require(values.IsArray() && values.Length() == 3, "missing browser samples " + key);
-        for (int j = 0; j < 3; j++) Require(values.At(j).AsLong() > 0, "invalid browser sample " + key);
+        Require(values.IsArray() && values.Length() == rounds, "missing browser samples " + key);
+        for (int j = 0; j < rounds; j++) Require(values.At(j).AsLong() > 0, "invalid browser sample " + key);
     }
-    for (int j = 0; j < 3; j++) {
+    var rejected = metric.Get("rejected");
+    Require(rejected.IsArray() && rejected.Length() == rounds, "missing retry records");
+    for (int j = 0; j < rounds; j++) {
+        Require(ClocksAgree(metric.Get("wall_ns").At(j).AsLong(), metric.Get("guest_wall_ns").At(j).AsLong()), "invalid timing boundaries");
+        var attempts = rejected.At(j);
+        Require(attempts.IsArray() && attempts.Length() <= 2, "invalid timing retry count");
+        for (int k = 0; k < attempts.Length(); k++) {
+            var attempt = attempts.At(k);
+            Require(!ClocksAgree(attempt.Get("wall_ns").AsLong(), attempt.Get("guest_wall_ns").AsLong()), "valid sample discarded");
+        }
+        WarmupStatus(windows.At(j));
         Require(metric.Get("rss_samples").At(j).AsLong() >= 2 &&
             metric.Get("sampled_rss_bytes").At(j).AsLong() >= metric.Get("baseline_rss_bytes").At(j).AsLong(),
             "invalid renderer RSS");
@@ -22,19 +50,24 @@ void CheckBrowserMetric(JsonValue metric, long ops) {
 }
 
 void CheckBrowserReport(JsonValue report) {
-    Require(report.Get("measurement").AsString() == "chromium-thread-rss-v2", "wrong browser measurement");
+    Require(report.Get("measurement").AsString() == "chromium-thread-rss-v3", "wrong browser measurement");
     CheckNightlyHash(report.Get("z42_sha256").AsString());
+    foreach (var lang in ["csharp", "csharp-interp"]) {
+        CheckMonoMode(lang, report.Get("jiterpreter").Get(lang));
+    }
+    Require(report.Get("versions").Get("csharp").AsString() == report.Get("versions").Get("csharp-interp").AsString(), "mixed Mono versions");
     var cases = report.Get("cases");
     var plan = PlatformPlan("browser-wasm").Get("cases");
-    Require(cases.Length() == plan.Length() && report.Get("rounds").AsLong() == 3, "incomplete browser coverage");
+    Require(cases.Length() == plan.Length() && report.Get("rounds").AsLong() == BrowserModes().Length, "incomplete browser coverage");
     for (int i = 0; i < cases.Length(); i++) {
         var item = cases.At(i);
         SameField(item, plan.At(i), "case", "browser");
         SameField(item, plan.At(i), "elements", "browser");
+        SameField(item, plan.At(i), "warmup", "browser");
         SameField(item, plan.At(i), "iterations", "browser");
         long ops = item.Get("elements").AsLong() * item.Get("iterations").AsLong();
         Require(ops > 0, "invalid browser operation count");
-        foreach (var lang in ModeKeys(false, false)) {
+        foreach (var lang in BrowserModes()) {
             CheckBrowserMetric(item.Get("metrics").Get(lang), ops);
         }
     }
@@ -51,9 +84,10 @@ JsonValue BrowserReport(JsonValue cases, string digest) {
     report.Set("z42_sha256", JsonValue.OfString(digest));
     report.Set("z42_commit", JsonValue.OfString(Environment.GetEnvironmentVariable("Z42_COMMIT", "")));
     report.Set("versions", JsonValue.OfObject());
-    var modes = ModeKeys(false, false);
+    report.Set("jiterpreter", JsonValue.OfObject());
+    var modes = BrowserModes();
     report.Set("rounds", JsonValue.OfLong(modes.Length));
-    report.Set("measurement", JsonValue.OfString("chromium-thread-rss-v2"));
+    report.Set("measurement", JsonValue.OfString("chromium-thread-rss-v3"));
     report.Set("cases", cases);
     return report;
 }
@@ -66,6 +100,10 @@ void SaveBrowser(JsonValue report) {
 }
 
 void CheckBrowserContract() {
+    Require(ClocksAgree(22000000, 20000000) && !ClocksAgree(31358000, 27900000), "clock boundary check");
+    Require(WarmupStatus(JsonValue.Parse("[0,0,0]")) == "过短" &&
+        WarmupStatus(JsonValue.Parse("[0,1000000,1200000]")) == "平稳" &&
+        WarmupStatus(JsonValue.Parse("[0,1500000,1000000]")) == "波动", "warmup diagnostics");
     var plan = PlatformPlan("browser-wasm").Get("cases");
     var desktop = PlatformPlan("linux-x64.smoke").Get("cases");
     Require(plan.Length() == desktop.Length(), "browser coverage mismatch");
@@ -73,13 +111,14 @@ void CheckBrowserContract() {
         foreach (var key in ["case", "elements", "warmup"]) SameField(plan.At(i), desktop.At(i), key, "shared catalog");
     }
     var cases = JsonValue.Parse("""[{"case":"basic.test","title":"A & B","track":"matched","elements":2,"iterations":1,"unit":"element","input_sha256":"sample","metrics":{}}]""");
-    var rows = JsonValue.Parse("""[{"ops":2,"wall_ns":18,"cpu_ns":4,"baseline_rss_bytes":1048576,"sampled_rss_bytes":2097152,"rss_samples":3}]""");
-    foreach (var lang in ModeKeys(false, false)) {
-        CollectBrowserSamples(cases, rows, rows, lang, 0, 3);
+    var rows = JsonValue.Parse("""[{"ops":2,"wall_ns":18,"guest_wall_ns":18,"rejected":[],"warmup_ns":[2100000,2000000,2100000],"cpu_ns":4,"baseline_rss_bytes":1048576,"sampled_rss_bytes":2097152,"rss_samples":3}]""");
+    foreach (var lang in BrowserModes()) {
+        CollectBrowserSamples(cases, rows, rows, lang, 0, 4);
         rows.At(0).Set("wall_ns", JsonValue.OfLong(4));
-        CollectBrowserSamples(cases, rows, rows, lang, 1, 3);
+        CollectBrowserSamples(cases, rows, rows, lang, 1, 4);
         rows.At(0).Set("wall_ns", JsonValue.OfLong(10));
-        CollectBrowserSamples(cases, rows, rows, lang, 2, 3);
+        CollectBrowserSamples(cases, rows, rows, lang, 2, 4);
+        CollectBrowserSamples(cases, rows, rows, lang, 3, 4);
         var metric = cases.At(0).Get("metrics").Get(lang);
         CheckBrowserMetric(metric, 2);
         Require(metric.Get("wall_ns_per_op").AsDouble() == 5.0 && metric.Get("cpu_ns_per_op").AsDouble() == 2.0 &&
@@ -94,10 +133,12 @@ void CheckBrowserContract() {
     report.Set("cases", oldCases);
     var oldHtml = HtmlReport(report);
     Require(oldHtml.Contains("第 3 轮 · ns") && !oldHtml.Contains("主线程 CPU"), "legacy wall-only report");
-    report.Set("measurement", JsonValue.OfString("chromium-thread-rss-v2"));
+    report.Set("measurement", JsonValue.OfString("chromium-thread-rss-v3"));
+    report.Get("versions").Set("csharp-interp", JsonValue.OfString(".NET"));
+    report.Set("rounds", JsonValue.OfLong(4));
     report.Set("cases", cases);
     var html = HtmlReport(report);
-    Require(html.Contains("A &amp; B") && html.Contains("vs-python selected'>1</span>") && !html.Contains("JIT"), "browser HTML");
+    Require(html.Contains("A &amp; B") && html.Contains("vs-python selected'>1</span>") && !html.Contains("z42 JIT") && html.Contains("C# 解释") && html.Contains("C# 默认") && html.Contains("Jiterpreter") && html.Contains("vs-csharp-interp selected") && html.Contains("三段预热"), "browser HTML");
     Require(html.Contains("用例概览") && html.Contains("#case-basic.test") && html.Contains("采样峰值 RSS") && html.Contains("主线程 CPU"), "browser details");
     Require(html.Contains("for=\"cs\"") && !html.Contains("CPU 刻度") && !html.Contains("峰值字节") && !html.Contains("history.html"), "browser metrics");
     Require(PlatformNav(html, "../../index.html").Contains("../../index.html"), "browser navigation");

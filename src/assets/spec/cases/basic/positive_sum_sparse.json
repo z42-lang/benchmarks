@@ -1,0 +1,13 @@
+{
+  "id": "basic.positive_sum_sparse", "version": 1, "track": "matched",
+  "title": "稀疏正数分支求和", "generator": "sparse_positive", "oracle": "positive_sum",
+  "references": ["language/control-flow.md", "language/operators.md"],
+  "unit": "element",
+  "setup": "同正数分支求和。固定置换产生约 3% 正数，其余为负数，所有数的绝对值至少为 1000。",
+  "kernel": "按索引逐项判断，仅当元素大于零时累加。返回正数总和。",
+  "vectors": [
+    {"input": [], "expected": 0},
+    {"input": [-1234, -5678, 1025, -9876], "expected": 1025},
+    {"input": [2147483647, -2147483648], "expected": 2147483647}
+  ]
+}

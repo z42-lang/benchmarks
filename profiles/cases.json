@@ -20,5 +20,8 @@
   {"case": "basic.double_square_sum", "elements": 8192, "iterations": 32768, "warmup": 32},
   {"case": "language.recursive_sum", "elements": 8192, "iterations": 4096, "warmup": 32},
   {"case": "stdlib.hashset_contains", "elements": 8192, "iterations": 4096, "warmup": 32},
-  {"case": "algorithm.linear_search", "elements": 256, "iterations": 4096, "warmup": 32}
+  {"case": "algorithm.linear_search", "elements": 256, "iterations": 4096, "warmup": 32},
+  {"case": "basic.int_sum_wide", "elements": 8192, "iterations": 32768, "warmup": 32},
+  {"case": "basic.positive_sum_sparse", "elements": 8192, "iterations": 32768, "warmup": 32},
+  {"case": "stdlib.hashset_contains_large", "elements": 32768, "iterations": 1024, "warmup": 32}
 ]

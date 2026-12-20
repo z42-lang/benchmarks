@@ -1,0 +1,13 @@
+{
+  "id": "basic.int_sum_wide", "version": 1, "track": "matched",
+  "title": "大整数求和", "generator": "wide_pairs", "oracle": "sum",
+  "references": ["language/types.md", "language/operators.md"],
+  "unit": "element",
+  "setup": "同整数求和。输入为绝对值约 15 亿的 int32，按正负成对排列，每对和为 1，所有前缀均在 int32 范围内。",
+  "kernel": "从 0 开始按索引正序逐项相加，返回总和。禁止内置 sum、切片及手动向量化。",
+  "vectors": [
+    {"input": [], "expected": 0},
+    {"input": [1500000000, -1499999999, 1500065520, -1500065519], "expected": 2},
+    {"input": [7, -2, 4], "expected": 9}
+  ]
+}

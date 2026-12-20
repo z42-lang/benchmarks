@@ -28,6 +28,9 @@
 | generator | 输入 | 可用的 oracle |
 |---|---|---|
 | `integers` | 有正负数的整数数组 | `sum`、`positive_sum`、`prefix_sum`、`identity`、`sorted`、`odd_count`、`max_subarray`、`square_sum`、`gcd_sum` |
+| `wide_pairs` | 约 ±15 亿的相邻整数，每对和为 1 | `sum` |
+| `sparse_positive` | 约 3% 正数，其余为负数 | `positive_sum` |
+| `distinct_keys` | 32768 个互异键，奇数建表，半数查询命中 | `odd_count` |
 | `tags` | 0/1 标签数组 | `steps` |
 | `queries` | 有序表与查询序列 | `lower_bound` |
 
@@ -37,6 +40,9 @@
 
 | 新用例 | 对照用例 | 观察重点 |
 |---|---|---|
+| `basic.int_sum_wide` | `basic.int_sum` | 避开小整数缓存范围，前缀和保持在 int32 范围内。 |
+| `basic.positive_sum_sparse` | `basic.positive_sum` | 观察正数比例较低的固定分布，输入值域也有变化。 |
+| `stdlib.hashset_contains_large` | `stdlib.hashset_contains` | 查询 32768 个不同键，计时前建表，比较每次查询耗时。 |
 | `basic.double_square_sum` | `basic.square_sum` | 计时前将整数乘以 0.5。双精度累加平方后乘以 4，精确复用整数答案。 |
 | `language.recursive_sum` | `basic.int_sum` | 二分区间递归到单元素，不复制数组。子区间可能超出 int32，递归用 64 位累加，循环用 32 位。 |
 | `stdlib.hashset_contains` | `basic.odd_count` | 计时前将奇数加入集合，计时内逐项查找并计数。重复命中也计入结果。 |
@@ -62,4 +68,4 @@
 
 ### 批次约定
 
-Runner 分别调用一次 `RunBatch(count)`（Python 为 `run_batch`）完成预热和正式测量。每批从索引 0 开始，返回本批校验和。标量逐次累加，序列逐次取 `output[i % size]` 累加，空序列跳过取值。两批校验和相加，操作数只统计正式批次。完整序列在计时和峰值采样结束后写入结果。热循环直接调用算法，禁止逐次查询注册表或通过通用回调分派。
+Runner 调用 `RunBatch(count)`（Python 为 `run_batch`）完成预热和正式测量。Linux 预热一段，浏览器预热三段并检查三段校验和一致。每批从索引 0 开始，返回本批校验和。标量逐次累加，序列逐次取 `output[i % size]` 累加，空序列跳过取值。一段预热与正式批次的校验和相加，操作数只统计正式批次。完整序列在计时和峰值采样结束后写入结果。热循环直接调用算法，禁止逐次查询注册表或通过通用回调分派。
