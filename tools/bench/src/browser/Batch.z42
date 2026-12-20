@@ -50,9 +50,9 @@ void CollectBrowserSamples(JsonValue cases, JsonValue rows, JsonValue rss, strin
         var metrics = cases.At(i).Get("metrics");
         if (round == 0) metrics.Set(lang, JsonValue.OfObject());
         var m = metrics.Get(lang);
-        foreach (var key in ["wall_ns", "cpu_ns", "warmup_ns", "baseline_rss_bytes", "sampled_rss_bytes", "rss_samples"]) {
+        foreach (var key in ["wall_ns", "cpu_ns", "guest_wall_ns", "rejected", "warmup_ns", "baseline_rss_bytes", "sampled_rss_bytes", "rss_samples"]) {
             if (round == 0) m.Set(key, JsonValue.OfArray());
-            var source = (key == "wall_ns" || key == "cpu_ns" || key == "warmup_ns") ? rows : rss;
+            var source = (key == "baseline_rss_bytes" || key == "sampled_rss_bytes" || key == "rss_samples") ? rss : rows;
             m.Get(key).Add(source.At(i).Get(key));
         }
         if (round == count - 1) {

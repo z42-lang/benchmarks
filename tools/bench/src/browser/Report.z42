@@ -12,16 +12,30 @@ string WarmupStatus(JsonValue windows) {
     return "平稳";
 }
 
+bool ClocksAgree(long wall, long guest) {
+    long difference = wall > guest ? wall - guest : guest - wall;
+    return difference <= 2000000 || difference * 10 <= guest;
+}
+
 void CheckBrowserMetric(JsonValue metric, long ops) {
     int rounds = BrowserModes().Length;
     var windows = metric.Get("warmup_ns");
     Require(windows.IsArray() && windows.Length() == rounds, "missing warmup diagnostics");
-    foreach (var key in ["wall_ns", "cpu_ns", "baseline_rss_bytes", "sampled_rss_bytes", "rss_samples"]) {
+    foreach (var key in ["wall_ns", "cpu_ns", "guest_wall_ns", "baseline_rss_bytes", "sampled_rss_bytes", "rss_samples"]) {
         var values = metric.Get(key);
         Require(values.IsArray() && values.Length() == rounds, "missing browser samples " + key);
         for (int j = 0; j < rounds; j++) Require(values.At(j).AsLong() > 0, "invalid browser sample " + key);
     }
+    var rejected = metric.Get("rejected");
+    Require(rejected.IsArray() && rejected.Length() == rounds, "missing retry records");
     for (int j = 0; j < rounds; j++) {
+        Require(ClocksAgree(metric.Get("wall_ns").At(j).AsLong(), metric.Get("guest_wall_ns").At(j).AsLong()), "invalid timing boundaries");
+        var attempts = rejected.At(j);
+        Require(attempts.IsArray() && attempts.Length() <= 2, "invalid timing retry count");
+        for (int k = 0; k < attempts.Length(); k++) {
+            var attempt = attempts.At(k);
+            Require(!ClocksAgree(attempt.Get("wall_ns").AsLong(), attempt.Get("guest_wall_ns").AsLong()), "valid sample discarded");
+        }
         WarmupStatus(windows.At(j));
         Require(metric.Get("rss_samples").At(j).AsLong() >= 2 &&
             metric.Get("sampled_rss_bytes").At(j).AsLong() >= metric.Get("baseline_rss_bytes").At(j).AsLong(),
@@ -86,6 +100,7 @@ void SaveBrowser(JsonValue report) {
 }
 
 void CheckBrowserContract() {
+    Require(ClocksAgree(22000000, 20000000) && !ClocksAgree(31358000, 27900000), "clock boundary check");
     Require(WarmupStatus(JsonValue.Parse("[0,0,0]")) == "过短" &&
         WarmupStatus(JsonValue.Parse("[0,1000000,1200000]")) == "平稳" &&
         WarmupStatus(JsonValue.Parse("[0,1500000,1000000]")) == "波动", "warmup diagnostics");
@@ -96,7 +111,7 @@ void CheckBrowserContract() {
         foreach (var key in ["case", "elements", "warmup"]) SameField(plan.At(i), desktop.At(i), key, "shared catalog");
     }
     var cases = JsonValue.Parse("""[{"case":"basic.test","title":"A & B","track":"matched","elements":2,"iterations":1,"unit":"element","input_sha256":"sample","metrics":{}}]""");
-    var rows = JsonValue.Parse("""[{"ops":2,"wall_ns":18,"warmup_ns":[2100000,2000000,2100000],"cpu_ns":4,"baseline_rss_bytes":1048576,"sampled_rss_bytes":2097152,"rss_samples":3}]""");
+    var rows = JsonValue.Parse("""[{"ops":2,"wall_ns":18,"guest_wall_ns":18,"rejected":[],"warmup_ns":[2100000,2000000,2100000],"cpu_ns":4,"baseline_rss_bytes":1048576,"sampled_rss_bytes":2097152,"rss_samples":3}]""");
     foreach (var lang in BrowserModes()) {
         CollectBrowserSamples(cases, rows, rows, lang, 0, 4);
         rows.At(0).Set("wall_ns", JsonValue.OfLong(4));

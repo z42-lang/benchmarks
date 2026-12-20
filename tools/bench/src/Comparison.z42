@@ -108,7 +108,7 @@ string Chart(JsonValue metrics, string key, string title, string style) {
 string BrowserReadings(JsonValue metrics) {
     bool diagnostics = metrics.Get("csharp").ContainsKey("warmup_ns");
     var html = "<th>轮次</th><th>主线程 CPU ns</th><th>墙钟 ns</th><th>预热后 RSS 字节</th><th>采样峰值 RSS 字节</th><th>采样次数</th>";
-    html += diagnostics ? "<th>预热</th><th>三段预热 ns</th></tr>" : "</tr>";
+    html += diagnostics ? "<th>内部墙钟 ns</th><th>重测次数</th><th>预热</th><th>三段预热 ns</th></tr>" : "</tr>";
     foreach (var lang in MetricKeys(metrics)) {
         var row = metrics.Get(lang);
         for (int j = 0; j < row.Get("wall_ns").Length(); j++) {
@@ -117,6 +117,7 @@ string BrowserReadings(JsonValue metrics) {
                 html += "<td>" + row.Get(key).At(j).AsLong().ToString() + "</td>";
             }
             if (diagnostics) {
+                html += "<td>" + row.Get("guest_wall_ns").At(j).AsLong().ToString() + "</td><td>" + row.Get("rejected").At(j).Length().ToString() + "</td>";
                 var windows = row.Get("warmup_ns").At(j);
                 html += "<td>" + WarmupStatus(windows) + "</td><td>" + JsonValue.Stringify(windows) + "</td>";
             }

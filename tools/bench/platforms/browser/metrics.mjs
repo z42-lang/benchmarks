@@ -24,6 +24,16 @@ async function trace(browser, run) {
     }
 }
 
+// Only clock-window mismatches can be retried. A missing CPU clock,
+// broken trace or wrong output always fails the run.
+export class BoundaryMismatch extends Error {
+    constructor(readings, row) {
+        super('Inconsistent timing boundaries ' + JSON.stringify(readings));
+        this.readings = readings;
+        this.row = row;
+    }
+}
+
 export async function timing(browser, run) {
     const {result, marks} = await trace(browser, run);
     if (marks.length !== result.length * 2) throw Error('Missing timing marks');
@@ -31,13 +41,16 @@ export async function timing(browser, run) {
         const [start, end] = marks.slice(i*2, i*2+2);
         const wall = (end.ts - start.ts) * 1000;
         const cpu = (end.tts - start.tts) * 1000;
-        // Guest clocks are quantized. Reject inconsistent boundaries and
-        // missing thread clocks rather than substituting elapsed time.
+        const readings = {cpu_ns:cpu, wall_ns:wall, guest_wall_ns:row.wall_ns};
         if (start.name !== 'bench:begin' || end.name !== 'bench:end' ||
             !Number.isSafeInteger(cpu) || cpu <= 0 || cpu > wall + 1000000 ||
-            Math.abs(wall - row.wall_ns) > Math.max(2000000, row.wall_ns * 0.1))
-            throw Error('Invalid thread timing ' + JSON.stringify({cpu, wall, guest:row.wall_ns}));
-        return {...row, cpu_ns:cpu};
+            !Number.isSafeInteger(wall) || wall <= 0 ||
+            !Number.isSafeInteger(row.wall_ns) || row.wall_ns <= 0)
+            throw Error('Invalid thread timing ' + JSON.stringify(readings));
+        if (Math.abs(wall - row.wall_ns) > Math.max(2000000, row.wall_ns * 0.1))
+            throw new BoundaryMismatch(readings, row);
+        // Both reported clocks now use exactly the same trace events.
+        return {...row, ...readings};
     });
 }
 
