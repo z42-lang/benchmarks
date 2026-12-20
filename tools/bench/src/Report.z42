@@ -32,7 +32,8 @@ JsonValue CaseSummary(JsonValue plan, JsonValue config, string root, bool legacy
         Require(!rows.ContainsKey(key) && row.Get("status").AsString() == "ok", "failed or duplicate " + id);
         rows.Set(key, row);
     }
-    Require(rows.Count() == Variants(plan).Length * (count + 2), name + " unexpected sample count");
+    bool shared = config.ContainsKey("python_baseline");
+    Require(rows.Count() == Variants(plan).Length * (count + 2) - (shared ? 2 : 0), name + " unexpected sample count");
     var unit = legacy ? "element" : config.Get("unit").AsString();
     var track = legacy ? "matched" : config.Get("track").AsString();
     var item = JsonValue.OfObject();
@@ -56,6 +57,10 @@ JsonValue CaseSummary(JsonValue plan, JsonValue config, string root, bool legacy
                 var check = config.Get("checks").At(i);
                 Require(Matches(rows.Get(key), check.Get("expected"), check.Get("elements").AsLong(), 1, 0), "invalid " + prefix + key);
             }
+        }
+        if (shared && language == "python") {
+            item.Set("python_baseline", config.Get("python_baseline"));
+            continue;
         }
         foreach (var phase in ["timing", "memory"]) {
             var key = language + "-" + phase;
@@ -106,6 +111,7 @@ JsonValue VerifiedSummary(string run) {
             summary.Add(CaseSummary(plan, cases.At(i), dir, false));
         }
     }
+    SharePythonMetrics(summary);
     var index = JsonValue.OfObject();
     index.Set("format", JsonValue.OfLong(format == 3 ? 2 : 1));
     index.Set("run", plan.Get("run"));

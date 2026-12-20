@@ -43,8 +43,22 @@
 | `algorithm.linear_search` | `algorithm.binary_search` | 对同一张有序表查询首个大于等于目标的位置。两者均按查询次数归一化。 |
 
 - `basic.square_sum` 与 `stdlib.dictionary_lookup` 使用同一整数序列和平方和答案。后者在计时前建表，所有查询命中。两个用例的批次长度不同，比较时使用每元素耗时。
-- `language.interface_call` 与 `language.virtual_call` 使用同一标签序列，接口调用增加批次重复次数以提高计时精度。Z42、C# 分别通过接口和基类引用调用，Python 两项复用同一个动态调用实现。
+- `language.interface_call` 与 `language.virtual_call` 使用相同的标签序列和批次长度。Z42、C# 分别通过接口和基类引用调用，Python 两项复用同一个动态调用实现。
 - `algorithm.gcd_sum` 对每个元素与 60 求最大公约数。计时使用欧几里得算法，验算枚举公约数，零元素贡献 60。
+
+### 防止重复测量
+
+新增用例前检查输入、容器类型、热循环和操作单位。相同答案可以来自不同算法。若某一对照语言执行的代码和准备过程相同，应共享该语言的测量。
+
+当前 Python 有三组同轮复用。Z42 和 C# 各自单独测量数组与列表、基类与接口。
+
+| 用例 | Python 读数来源 | 原因 |
+|---|---|---|
+| `stdlib.list_index` | `basic.int_sum` | 都按索引读取 Python list |
+| `stdlib.list_foreach` | `language.foreach_sum` | 都用 for-in 遍历 Python list |
+| `language.interface_call` | `language.virtual_call` | 都通过对象查找并调用 step 方法 |
+
+在共享用例清单用 `python_case` 指向靠前的独立实现，无需另写 Python 类和注册项。控制器逐项执行校验向量，在生成规则、答案规则、输入摘要、操作单位、元素数、预热和迭代次数一致时共享本轮计时与内存读数。单独运行 `smoke <id>` 时现场测量。报告通过 `python_baseline` 标注来源，不跨轮次或平台复用。工作量变化会使已有趋势在对应版本断开。
 
 ### 批次约定
 

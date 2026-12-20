@@ -130,7 +130,12 @@ string CaseCard(JsonValue item, string rounds) {
     bool samples = first.Get("wall_ns").IsArray();
     long ops = item.ContainsKey("ops") ? item.Get("ops").AsLong() : item.Get("elements").AsLong() * item.Get("iterations").AsLong();
     var html = "<article id='case-" + Escape(name) + "'" + AreaTag(item) + "><header><h2>" + CaseTitle(item) + "</h2><small>" + group + "</small></header>"
-        + "<code>" + Escape(name) + "</code><section>";
+        + "<code>" + Escape(name) + "</code>";
+    if (item.ContainsKey("python_baseline")) {
+        var source = Escape(item.Get("python_baseline").AsString());
+        html += "<small>Python 复用 <a href='#case-" + source + "'>" + source + "</a> 同轮读数</small>";
+    }
+    html += "<section>";
     bool traced = first.ContainsKey("sampled_rss_bytes");
     if (cpu) html += Chart(metrics, "cpu_ns_per_op", traced ? "主线程 CPU · ns/op" : "CPU 时间 · ns/op", "cpu");
     html += Chart(metrics, "wall_ns_per_op", "墙钟时间 · ns/op", "wall");
@@ -170,7 +175,8 @@ string MarkdownReport(JsonValue index) {
         var item = cases.At(i);
         text += "## " + Escape(item.Get("case").AsString()) + " · " + Escape(item.Get("track").AsString())
             + "\n\n每轮工作量（" + Escape(item.Get("unit").AsString()) + "）为 " + item.Get("ops").AsLong().ToString()
-            + "。\n\n| 配置与版本 | 墙钟 ns | CPU 刻度 | CPU ns（估算） | 峰值 RSS 字节 |\n|---|---:|---:|---:|---:|\n";
+            + "。" + (item.ContainsKey("python_baseline") ? "Python 复用 `" + Escape(item.Get("python_baseline").AsString()) + "` 同轮读数。" : "")
+            + "\n\n| 配置与版本 | 墙钟 ns | CPU 刻度 | CPU ns（估算） | 峰值 RSS 字节 |\n|---|---:|---:|---:|---:|\n";
         foreach (var lang in MetricKeys(item.Get("metrics"))) {
             var metric = item.Get("metrics").Get(lang);
             var ns = metric.Get("cpu_ns");

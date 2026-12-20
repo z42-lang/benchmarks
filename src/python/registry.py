@@ -12,14 +12,11 @@ from cases.basic.prefix_sum import PrefixSumCase
 from cases.basic.square_sum import SquareSumCase
 from cases.language.direct_call import DirectCallCase
 from cases.language.foreach_sum import ForeachSumCase
-from cases.language.interface_call import InterfaceCallCase
 from cases.language.recursive_sum import RecursiveSumCase
 from cases.language.virtual_call import VirtualCallCase
 from cases.stdlib.dictionary_lookup import DictionaryLookupCase
 from cases.stdlib.hashset_contains import HashSetContainsCase
 from cases.stdlib.list_append import ListAppendCase
-from cases.stdlib.list_foreach import ListForeachCase
-from cases.stdlib.list_index import ListIndexCase
 
 CASES = {
     "basic.int_sum": IntSumCase,
@@ -30,14 +27,11 @@ CASES = {
     "basic.field_sum": FieldSumCase,
     "basic.prefix_sum": PrefixSumCase,
     "language.direct_call": DirectCallCase,
-    "stdlib.list_index": ListIndexCase,
     "algorithm.insertion_sort": InsertionSortCase,
     "basic.odd_count": OddCountCase,
     "language.foreach_sum": ForeachSumCase,
-    "stdlib.list_foreach": ListForeachCase,
     "algorithm.max_subarray": MaxSubarrayCase,
     "basic.square_sum": SquareSumCase,
-    "language.interface_call": InterfaceCallCase,
     "stdlib.dictionary_lookup": DictionaryLookupCase,
     "algorithm.gcd_sum": GcdSumCase,
     "basic.double_square_sum": DoubleSquareSumCase,
