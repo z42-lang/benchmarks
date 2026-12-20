@@ -1,0 +1,16 @@
+{
+  "id": "language.recursive_sum", "version": 1, "track": "matched",
+  "title": "递归分治求和", "generator": "integers", "oracle": "sum",
+  "references": ["language/functions.md", "language/control-flow.md"],
+  "unit": "element",
+  "setup": "准备 int32 数组，任意前缀和在 int32 范围内。",
+  "kernel": "递归平分左闭右开区间，空区间返回 0，单元素返回自身，左右结果以 64 位整数相加。禁止切片或内置求和，按输入元素计量。",
+  "vectors": [
+    {"input": [], "expected": 0},
+    {"input": [2147483647, -2147483648, 1], "expected": 0},
+    {"dataset": "integers/v1/mixed.json", "expected": 7},
+    {"input": [7, -2, 4], "expected": 9},
+    {"input": [-7], "expected": -7},
+    {"input": [-2147483648, 0, 2147483647, 1], "expected": 0}
+  ]
+}

@@ -16,5 +16,9 @@
   {"case": "basic.square_sum", "elements": 8192, "iterations": 32768, "warmup": 32},
   {"case": "language.interface_call", "elements": 4096, "iterations": 16384, "warmup": 32},
   {"case": "stdlib.dictionary_lookup", "elements": 8192, "iterations": 4096, "warmup": 32},
-  {"case": "algorithm.gcd_sum", "elements": 4096, "iterations": 8192, "warmup": 32}
+  {"case": "algorithm.gcd_sum", "elements": 4096, "iterations": 8192, "warmup": 32},
+  {"case": "basic.double_square_sum", "elements": 8192, "iterations": 32768, "warmup": 32},
+  {"case": "language.recursive_sum", "elements": 8192, "iterations": 4096, "warmup": 32},
+  {"case": "stdlib.hashset_contains", "elements": 8192, "iterations": 4096, "warmup": 32},
+  {"case": "algorithm.linear_search", "elements": 256, "iterations": 2048, "warmup": 32}
 ]

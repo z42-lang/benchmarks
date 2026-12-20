@@ -1,5 +1,10 @@
 {
   "dotnet_sdk": "dotnet-sdk-11.0.101",
   "iteration_divisor": 32,
-  "divisors": {"algorithm.binary_search": 8, "stdlib.dictionary_lookup": 16}
+  "divisors": {
+    "algorithm.binary_search": 8,
+    "algorithm.linear_search": 16,
+    "stdlib.dictionary_lookup": 16,
+    "stdlib.hashset_contains": 16
+  }
 }

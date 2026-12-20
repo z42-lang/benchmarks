@@ -35,6 +35,13 @@
 
 ### 可配对观察的用例
 
+| 新用例 | 对照用例 | 观察重点 |
+|---|---|---|
+| `basic.double_square_sum` | `basic.square_sum` | 计时前将整数乘以 0.5。双精度累加平方后乘以 4，精确复用整数答案。 |
+| `language.recursive_sum` | `basic.int_sum` | 二分区间递归到单元素，不复制数组。子区间可能超出 int32，递归用 64 位累加，循环用 32 位。 |
+| `stdlib.hashset_contains` | `basic.odd_count` | 计时前将奇数加入集合，计时内逐项查找并计数。重复命中也计入结果。 |
+| `algorithm.linear_search` | `algorithm.binary_search` | 对同一张有序表查询首个大于等于目标的位置。两者均按查询次数归一化。 |
+
 - `basic.square_sum` 与 `stdlib.dictionary_lookup` 使用同一整数序列和平方和答案。后者在计时前建表，所有查询命中。两个用例的批次长度不同，比较时使用每元素耗时。
 - `language.interface_call` 与 `language.virtual_call` 使用同一标签序列，接口调用增加批次重复次数以提高计时精度。Z42、C# 分别通过接口和基类引用调用，Python 两项复用同一个动态调用实现。
 - `algorithm.gcd_sum` 对每个元素与 60 求最大公约数。计时使用欧几里得算法，验算枚举公约数，零元素贡献 60。

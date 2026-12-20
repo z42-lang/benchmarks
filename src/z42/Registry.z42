@@ -20,6 +20,10 @@ Workload Prepare(string id, JsonValue input) {
     if (id == "language.interface_call") return new InterfaceCallCase(input);
     if (id == "stdlib.dictionary_lookup") return new DictionaryLookupCase(input);
     if (id == "algorithm.gcd_sum") return new GcdSumCase(input);
+    if (id == "basic.double_square_sum") return new DoubleSquareSumCase(input);
+    if (id == "language.recursive_sum") return new RecursiveSumCase(input);
+    if (id == "stdlib.hashset_contains") return new HashSetContainsCase(input);
+    if (id == "algorithm.linear_search") return new LinearSearchCase(input);
     throw new ArgumentException(id);
 }
 

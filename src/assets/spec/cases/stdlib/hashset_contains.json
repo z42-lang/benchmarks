@@ -1,0 +1,16 @@
+{
+  "id": "stdlib.hashset_contains", "version": 1, "track": "library",
+  "title": "哈希集合成员查询", "generator": "integers", "oracle": "odd_count",
+  "references": ["stdlib/core.HashSet.md"],
+  "unit": "element",
+  "setup": "计时前将输入中所有奇数插入标准库哈希集合，重复键去重。",
+  "kernel": "按索引逐项查询集合并累计命中次数，重复查询分别计数。正式输入包含命中和未命中。",
+  "vectors": [
+    {"input": [], "expected": 0},
+    {"dataset": "integers/v1/mixed.json", "expected": 1},
+    {"input": [-3, -1, 1, 2, 3], "expected": 4},
+    {"input": [-2147483648, 2147483647], "expected": 1},
+    {"input": [-3, -3, 1, 1], "expected": 4},
+    {"input": [-2, 0, 2], "expected": 0}
+  ]
+}

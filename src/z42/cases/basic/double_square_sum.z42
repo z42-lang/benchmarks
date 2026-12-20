@@ -1,0 +1,32 @@
+namespace Candidate;
+using Std.Json;
+
+int DoubleSquareSum(double[] values) {
+    double total = 0.0;
+    for (int i = 0; i < values.Length; i++) {
+        double x = values[i];
+        total += x * x;
+    }
+    return (int)(total * 4.0);
+}
+
+public class DoubleSquareSumCase : Workload {
+    private double[] values;
+
+    public DoubleSquareSumCase(JsonValue input) {
+        var raw = Integers(input);
+        values = new double[raw.Length];
+        for (int i = 0; i < raw.Length; i++) values[i] = (double)raw[i] * 0.5;
+    }
+
+    public override int Size() { return values.Length; }
+
+    public override long RunBatch(int count) {
+        var data = values;
+        long checksum = 0;
+        for (int i = 0; i < count; i++) {
+            checksum += DoubleSquareSum(data);
+        }
+        return checksum;
+    }
+}
