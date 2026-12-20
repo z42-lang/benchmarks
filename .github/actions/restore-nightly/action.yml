@@ -1,0 +1,17 @@
+name: Restore benchmark nightly
+description: Restore the SDK and Release controller captured by this workflow run
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: nightly-${{ github.sha }}
+        path: artifacts
+    - shell: bash
+      run: |
+        set -euo pipefail
+        root="artifacts/toolchains/$Z42_NIGHTLY_SHA256"
+        echo "$Z42_NIGHTLY_SHA256  $root.tar.gz" | sha256sum --check
+        mkdir -p "$root"
+        tar -xzf "$root.tar.gz" -C "$root"
+        echo "$GITHUB_WORKSPACE/$root" >> "$GITHUB_PATH"
