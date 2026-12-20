@@ -1,0 +1,44 @@
+namespace Candidate;
+using Std.Json;
+
+void LinearSearch(int[] values, int[] queries, int[] output) {
+    for (int i = 0; i < queries.Length; i++) {
+        int x = queries[i];
+        int pos = 0;
+        while (pos < values.Length && values[pos] < x) pos++;
+        output[i] = pos;
+    }
+}
+
+public class LinearSearchCase : Workload {
+    private int[] values;
+    private int[] queries;
+    private int[] output;
+
+    public LinearSearchCase(JsonValue input) {
+        values = Integers(input.Get("a"));
+        queries = Integers(input.Get("q"));
+        output = new int[queries.Length];
+    }
+
+    public override int Size() { return queries.Length; }
+
+    public override long RunBatch(int count) {
+        var data = values;
+        var keys = queries;
+        var buffer = output;
+        int size = Size();
+        long checksum = 0;
+        for (int i = 0; i < count; i++) {
+            LinearSearch(data, keys, buffer);
+            if (size > 0) checksum += buffer[i % size];
+        }
+        return checksum;
+    }
+
+    public override void WriteOutput(JsonValue result) {
+        var answer = JsonValue.OfArray();
+        for (int i = 0; i < output.Length; i++) answer.Add(JsonValue.OfLong(output[i]));
+        result.Set("output", answer);
+    }
+}

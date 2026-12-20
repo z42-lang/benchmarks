@@ -55,6 +55,7 @@ JsonValue Aggregate(JsonValue runs, string revision) {
         foreach (var key in ["case", "title", "unit", "track", "version", "ops", "input_sha256", "warmup", "iterations", "elements"]) {
             item.Set(key, first.At(i).Get(key));
         }
+        if (first.At(i).ContainsKey("python_baseline")) item.Set("python_baseline", first.At(i).Get("python_baseline"));
         var metrics = JsonValue.OfObject();
         foreach (var lang in MetricKeys(first.At(i).Get("metrics"))) {
             Require(SamePackage(runs, lang), "package changed: " + lang);

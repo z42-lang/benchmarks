@@ -12,6 +12,7 @@ void BrowserBench() {
     var modes = ModeKeys(false, false);
     var verify = JsonValue.OfArray();
     var answers = JsonValue.OfArray();
+    var pythonVerify = JsonValue.OfArray();
     var timing = JsonValue.OfArray();
     var expected = JsonValue.OfArray();
     for (int i = 0; i < cases.Length(); i++) {
@@ -22,28 +23,48 @@ void BrowserBench() {
         for (int j = 0; j < checks.Length(); j++) {
             var vector = checks.At(j);
             verify.Add(BrowserRequest(id, vector.Get("input"), 1, 0));
+            pythonVerify.Add(BrowserRequest(PythonCase(item), vector.Get("input"), 1, 0));
             answers.Add(vector.Get("expected"));
         }
         timing.Add(BrowserRequest(id, inputs.Get("data"), item.Get("iterations").AsLong(), item.Get("warmup").AsLong()));
         expected.Add(inputs.Get("expected"));
         item.Set("metrics", JsonValue.OfObject());
     }
+    BindPythonCases(cases);
+    var pythonCases = JsonValue.OfArray();
+    var pythonTiming = JsonValue.OfArray();
+    var pythonExpected = JsonValue.OfArray();
+    for (int i = 0; i < cases.Length(); i++) {
+        if (cases.At(i).ContainsKey("python_baseline")) continue;
+        pythonCases.Add(cases.At(i));
+        var request = timing.At(i);
+        pythonTiming.Add(BrowserRequest(PythonCase(cases.At(i)), request.Get("input"), request.Get("loops").AsLong(), request.Get("warmup").AsLong()));
+        pythonExpected.Add(expected.At(i));
+    }
     Directory.Create("artifacts/runs/browser-wasm");
     var path = "artifacts/runs/browser-wasm/requests.json";
-    File.WriteAllText(path, JsonValue.Stringify(verify));
     foreach (var lang in modes) {
         Console.WriteLine("browser verify " + lang);
-        BrowserBatch(lang, "verify", path, verify, answers, report);
+        var vectors = lang == "python" ? pythonVerify : verify;
+        File.WriteAllText(path, JsonValue.Stringify(vectors));
+        BrowserBatch(lang, "verify", path, vectors, answers, report);
     }
     File.WriteAllText(path, JsonValue.Stringify(timing));
+    var pythonPath = "artifacts/runs/browser-wasm/python-requests.json";
+    File.WriteAllText(pythonPath, JsonValue.Stringify(pythonTiming));
     for (int round = 0; round < modes.Length; round++) {
         for (int p = 0; p < modes.Length; p++) {
             var lang = modes[(round + p) % modes.Length];
             Console.WriteLine("browser round " + round.ToString() + " " + lang);
-            var rows = BrowserBatch(lang, "time", path, timing, expected, report);
-            var rss = BrowserBatch(lang, "memory", path, timing, expected, report);
-            CollectBrowserSamples(cases, rows, rss, lang, round, modes.Length);
+            bool python = lang == "python";
+            var file = python ? pythonPath : path;
+            var batch = python ? pythonTiming : timing;
+            var results = python ? pythonExpected : expected;
+            var rows = BrowserBatch(lang, "time", file, batch, results, report);
+            var rss = BrowserBatch(lang, "memory", file, batch, results, report);
+            CollectBrowserSamples(python ? pythonCases : cases, rows, rss, lang, round, modes.Length);
         }
     }
+    SharePythonMetrics(cases);
     SaveBrowser(report);
 }

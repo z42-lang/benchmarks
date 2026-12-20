@@ -1,15 +1,14 @@
-def list_index(values):
-    total = 0
+def double_square_sum(values):
+    total = 0.0
     for i in range(len(values)):
-        total += values[i]
-    return total
+        x = values[i]
+        total += x * x
+    return int(total * 4.0)
 
 
-class ListIndexCase:
+class DoubleSquareSumCase:
     def __init__(self, data):
-        self.values = []
-        for value in data:
-            self.values.append(value)
+        self.values = [x * 0.5 for x in data]
         self.size = len(self.values)
         self.output = None
 
@@ -17,5 +16,5 @@ class ListIndexCase:
         values = self.values
         checksum = 0
         for _ in range(count):
-            checksum += list_index(values)
+            checksum += double_square_sum(values)
         return checksum

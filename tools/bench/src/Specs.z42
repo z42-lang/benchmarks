@@ -69,6 +69,7 @@ void Check(bool gaps) {
     }
     Require(ids.Count > 0, "no case specifications found");
     var selected = CaseCatalog();
+    CheckPythonBaselines();
     Require(selected.IsArray() && selected.Length() > 0, "empty smoke profile");
     var seen = new HashSet<string>();
     for (int i = 0; i < selected.Length(); i++) {

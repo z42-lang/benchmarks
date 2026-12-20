@@ -22,6 +22,10 @@ static class Registry
         "language.interface_call" => new InterfaceCallCase(input),
         "stdlib.dictionary_lookup" => new DictionaryLookupCase(input),
         "algorithm.gcd_sum" => new GcdSumCase(input),
+        "basic.double_square_sum" => new DoubleSquareSumCase(input),
+        "language.recursive_sum" => new RecursiveSumCase(input),
+        "stdlib.hashset_contains" => new HashSetContainsCase(input),
+        "algorithm.linear_search" => new LinearSearchCase(input),
         _ => throw new ArgumentException(id)
     };
 }

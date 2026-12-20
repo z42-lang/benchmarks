@@ -41,10 +41,10 @@ Process Candidate(JsonValue paths, string language) {
 }
 
 void Sample(JsonValue paths, string language, string dir, string file, string phase,
-            string name, int size, JsonValue expected, int loops, int warmup) {
+            string name, string implementation, int size, JsonValue expected, int loops, int warmup) {
     var id = name + "-" + language + "-" + phase;
     var child = Candidate(paths, language).Arg(dir + file).Arg(loops.ToString())
-        .Arg(warmup.ToString()).Arg(name).Timeout(120000).Run();
+        .Arg(warmup.ToString()).Arg(implementation).Timeout(120000).Run();
     if (child.ExitCode != 0) {
         File.WriteAllText(dir + id + ".log", child.Stdout + child.Stderr);
         child.EnsureSuccess();
@@ -119,6 +119,7 @@ string RunSmoke(string selected, string candidate, int rotation) {
     plan.Set("format", JsonValue.OfLong(3));
     var languages = Variants(plan);
     for (int i = 0; i < cases.Length(); i++) PrepareCase(cases.At(i), dir);
+    BindPythonCases(cases);
     File.WriteAllText(dir + "manifest.json", JsonValue.StringifyPretty(plan));
     // All correctness vectors must pass before any measurement starts.
     foreach (var stage in ["verify", "timing", "memory"]) {
@@ -129,16 +130,19 @@ string RunSmoke(string selected, string candidate, int rotation) {
             Console.WriteLine(stage + " " + name);
             for (int position = 0; position < languages.Length; position++) {
                 var language = languages[(position + rotation) % languages.Length];
+                bool python = language == "python";
+                if (python && stage != "verify" && config.ContainsKey("python_baseline")) continue;
+                var implementation = python ? PythonCase(config) : name;
                 if (stage == "verify") {
                     var checks = config.Get("checks");
                     for (int j = 0; j < checks.Length(); j++) {
                         var check = checks.At(j);
                         var phase = "verify-" + j.ToString();
-                        Sample(paths, language, folder, phase + ".json", phase, name,
+                        Sample(paths, language, folder, phase + ".json", phase, name, implementation,
                             (int)check.Get("elements").AsLong(), check.Get("expected"), 1, 0);
                     }
                 } else {
-                    Sample(paths, language, folder, "input.json", stage, name,
+                    Sample(paths, language, folder, "input.json", stage, name, implementation,
                         (int)config.Get("elements").AsLong(), config.Get("expected"),
                         (int)config.Get("iterations").AsLong(), (int)config.Get("warmup").AsLong());
                 }

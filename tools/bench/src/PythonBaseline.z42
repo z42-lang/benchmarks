@@ -1,0 +1,86 @@
+namespace Bench;
+using Std.Json;
+
+string PythonCase(JsonValue item) {
+    return item.Get(item.ContainsKey("python_case") ? "python_case" : "case").AsString();
+}
+
+// Only reuse a measured batch with the same inputs, work and answer contract.
+// A single-case smoke run executes the canonical Python implementation itself.
+int BaselineIndex(JsonValue cases, int slot, string source) {
+    var current = cases.At(slot);
+    for (int i = 0; i < slot; i++) {
+        var candidate = cases.At(i);
+        if (candidate.Get("case").AsString() != source) continue;
+        Require(!candidate.ContainsKey("python_case") && !candidate.ContainsKey("python_baseline"), "chained Python baseline");
+        foreach (var key in ["elements", "iterations", "warmup"]) {
+            SameField(current, candidate, key, source);
+        }
+        if (current.ContainsKey("input_sha256")) SameField(current, candidate, "input_sha256", source);
+        if (current.ContainsKey("unit")) SameField(current, candidate, "unit", source);
+        return i;
+    }
+    Require(false, "missing earlier Python baseline " + source);
+    return -1;
+}
+
+void BindPythonCases(JsonValue cases) {
+    for (int i = 0; i < cases.Length(); i++) {
+        var item = cases.At(i);
+        if (!item.ContainsKey("python_case")) continue;
+        var source = PythonCase(item);
+        var spec = LoadSpec(item.Get("case").AsString());
+        var other = LoadSpec(source);
+        foreach (var key in ["generator", "oracle", "unit"]) SameField(spec, other, key, source);
+        if (cases.Length() == 1) continue;
+        BaselineIndex(cases, i, source);
+        item.Set("python_baseline", item.Get("python_case"));
+    }
+}
+
+void SharePythonMetrics(JsonValue cases) {
+    for (int i = 0; i < cases.Length(); i++) {
+        var item = cases.At(i);
+        if (!item.ContainsKey("python_baseline")) continue;
+        int slot = BaselineIndex(cases, i, item.Get("python_baseline").AsString());
+        var metrics = item.Get("metrics");
+        Require(!metrics.ContainsKey("python"), "duplicate Python measurement");
+        metrics.Set("python", cases.At(slot).Get("metrics").Get("python"));
+    }
+}
+
+// Recheck provenance after serialization, before packaging either platform.
+void CheckPythonMetrics(JsonValue cases) {
+    var plan = CaseCatalog();
+    Require(plan.Length() == cases.Length(), "incomplete benchmark catalog");
+    for (int i = 0; i < cases.Length(); i++) {
+        var item = cases.At(i);
+        var entry = plan.At(i);
+        SameField(item, entry, "case", "catalog");
+        Require(item.ContainsKey("python_baseline") == entry.ContainsKey("python_case"), "wrong Python baseline declaration");
+        if (!entry.ContainsKey("python_case")) continue;
+        var source = PythonCase(entry);
+        Require(item.Get("python_baseline").AsString() == source, "wrong Python baseline");
+        int slot = BaselineIndex(cases, i, source);
+        SameField(item.Get("metrics"), cases.At(slot).Get("metrics"), "python", source);
+    }
+}
+
+void CheckPythonBaselines() {
+    foreach (var profile in ["linux-x64.smoke", "browser-wasm"]) {
+        var cases = PlatformPlan(profile).Get("cases");
+        BindPythonCases(cases);
+        for (int i = 0; i < cases.Length(); i++) {
+            var item = cases.At(i);
+            var metrics = JsonValue.OfObject();
+            item.Set("metrics", metrics);
+            if (!item.ContainsKey("python_baseline")) metrics.Set("python", item.Get("case"));
+        }
+        SharePythonMetrics(cases);
+        CheckPythonMetrics(cases);
+    }
+    var single = JsonValue.Parse("""[{"case":"stdlib.list_index","python_case":"basic.int_sum"}]""");
+    BindPythonCases(single);
+    Require(!single.At(0).ContainsKey("python_baseline") && PythonCase(single.At(0)) == "basic.int_sum",
+        "single-case Python measurement");
+}

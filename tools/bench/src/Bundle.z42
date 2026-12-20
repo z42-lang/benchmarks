@@ -17,6 +17,7 @@ string[] BundleFiles(JsonValue target) {
 
 void ValidateBundle(JsonValue target, JsonValue data, string src, string revision) {
     var id = target.Get("id").AsString();
+    CheckPythonMetrics(data.Get("cases"));
     var revisionZ42 = Environment.GetEnvironmentVariable("Z42_COMMIT", "");
     if (revisionZ42 != "") Require(data.Get("z42_commit").AsString() == revisionZ42, "wrong Z42 revision for " + id);
     var digestKey = id == "browser-wasm" ? "Z42_WASM_SHA256" : "Z42_NIGHTLY_SHA256";

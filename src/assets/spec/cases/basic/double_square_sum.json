@@ -1,0 +1,16 @@
+{
+  "id": "basic.double_square_sum", "version": 1, "track": "matched",
+  "title": "双精度平方和", "generator": "integers", "oracle": "square_sum",
+  "references": ["language/types.md", "stdlib/core.Double.md"],
+  "unit": "element",
+  "setup": "将每个 int32 输入乘以 0.5，存为双精度数组。原整数平方和不超过 int32 上限。",
+  "kernel": "按索引逐项累加双精度平方，结束后乘以 4 转回整数校验。所有中间值均为可精确表示的四分之一的整数倍。",
+  "vectors": [
+    {"input": [], "expected": 0},
+    {"dataset": "integers/v1/mixed.json", "expected": 33},
+    {"input": [-3, 3, -3, 0], "expected": 27},
+    {"input": [0], "expected": 0},
+    {"input": [-46340], "expected": 2147395600},
+    {"input": [-1, 1, -1, 1, 1], "expected": 5}
+  ]
+}

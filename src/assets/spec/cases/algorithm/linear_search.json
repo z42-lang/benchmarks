@@ -1,0 +1,14 @@
+{
+  "id": "algorithm.linear_search", "version": 1, "track": "matched",
+  "title": "顺序查找下界", "generator": "queries", "oracle": "lower_bound",
+  "references": ["language/arrays.md", "language/control-flow.md"],
+  "unit": "query",
+  "setup": "准备非降序 int32 数组 a、查询序列 q 和等长输出缓冲区。",
+  "kernel": "每条查询从下标 0 开始，遇到首个大于等于目标的元素即停止，写入下标。若未找到则写入数组长度，按查询次数计量。",
+  "vectors": [
+    {"input": {"a": [1, 2], "q": []}, "expected": []},
+    {"input": {"a": [], "q": [5]}, "expected": [0]},
+    {"input": {"a": [-2, 0, 0, 7], "q": [-3, -2, 0, 1, 7, 9]}, "expected": [0, 0, 1, 3, 3, 4]},
+    {"input": {"a": [3, 3, 3], "q": [4, 3, 2, 3]}, "expected": [3, 0, 0, 0]}
+  ]
+}
