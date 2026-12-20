@@ -3,10 +3,12 @@ using Std.Json;
 
 Workload Prepare(string id, JsonValue input) {
     if (id == "basic.int_sum") return new IntSumCase(input);
+    if (id == "basic.int_sum_wide") return new IntSumCase(input);
     if (id == "language.virtual_call") return new VirtualCallCase(input);
     if (id == "algorithm.binary_search") return new BinarySearchCase(input);
     if (id == "stdlib.list_append") return new ListAppendCase(input);
     if (id == "basic.positive_sum") return new PositiveSumCase(input);
+    if (id == "basic.positive_sum_sparse") return new PositiveSumCase(input);
     if (id == "basic.field_sum") return new FieldSumCase(input);
     if (id == "basic.prefix_sum") return new PrefixSumCase(input);
     if (id == "language.direct_call") return new DirectCallCase(input);
@@ -23,6 +25,7 @@ Workload Prepare(string id, JsonValue input) {
     if (id == "basic.double_square_sum") return new DoubleSquareSumCase(input);
     if (id == "language.recursive_sum") return new RecursiveSumCase(input);
     if (id == "stdlib.hashset_contains") return new HashSetContainsCase(input);
+    if (id == "stdlib.hashset_contains_large") return new HashSetContainsCase(input);
     if (id == "algorithm.linear_search") return new LinearSearchCase(input);
     throw new ArgumentException(id);
 }

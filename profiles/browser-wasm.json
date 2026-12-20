@@ -4,6 +4,7 @@
   "divisors": {
     "algorithm.binary_search": 8,
     "stdlib.dictionary_lookup": 16,
-    "stdlib.hashset_contains": 16
+    "stdlib.hashset_contains": 16,
+    "stdlib.hashset_contains_large": 16
   }
 }

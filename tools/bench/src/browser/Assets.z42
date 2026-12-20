@@ -6,8 +6,10 @@ using Std.Json;
 // the Node host; only the virtual names and Python source cross into Chromium.
 void BrowserAssets(string variant, string runtime) {
     var project = variant == "z42-interp" ? "z42" : variant;
+    if (variant == "csharp-interp") project = "csharp";
     var adapter = "src/" + project + "/platforms/browser/";
     var assets = JsonValue.OfObject();
+    assets.Set("variant", JsonValue.OfString(variant));
     var files = JsonValue.OfObject();
     var sources = JsonValue.OfObject();
     files.Set("adapter.mjs", JsonValue.OfString(adapter + "adapter.mjs"));

@@ -12,7 +12,8 @@ export async function load({names}) {
         const vm = new Z42VM({fileResolver:name => packages.get(name), stdoutHandler(bytes) {
             const stamp = performance.now();
             const text = decoder.decode(bytes);
-            if (text.trim() === 'begin') {
+            if (text.trim() === 'warmup') globalThis.benchMark('warmup');
+            else if (text.trim() === 'begin') {
                 globalThis.benchMark('begin');
                 start = performance.now();
             }

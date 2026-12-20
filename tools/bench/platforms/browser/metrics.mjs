@@ -70,6 +70,7 @@ export async function memory(browser, page, run) {
     });
     await page.evaluate(() => {
         globalThis.benchMark = phase => {
+            if (phase === 'warmup') return;
             const request = new XMLHttpRequest();
             request.open('GET', '/rss/' + phase, false);
             request.send();

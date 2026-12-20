@@ -4,7 +4,7 @@
 
 **[平台首页](https://z42-lang.github.io/benchmarks/)** · [Browser Wasm](https://z42-lang.github.io/benchmarks/platforms/browser-wasm/report.html) · **[Linux x64](https://z42-lang.github.io/benchmarks/report.html)** · [Z42 版本趋势](https://z42-lang.github.io/benchmarks/history.html) · [运行稳定性](https://z42-lang.github.io/benchmarks/stability.html) · [CI 记录](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml)
 
-报告默认以 Python 为 1，数值越小越好。两个平台均可切换 C# 或 Python 基准，按领域筛选并展开原始读数。比较不同版本时请注意 CPU 型号。
+报告默认以 Python 为 1，数值越小越好。可切换对比基准，按领域筛选并展开原始读数。浏览器区分 C# 解释和 C# 默认（Jiterpreter）两种模式。比较不同版本时请注意 CPU 型号。
 
 ## 本地运行
 

@@ -11,7 +11,16 @@ static class Runner
 
     public static object Measure(IWorkload workload, int loops, int warmup, Action<string>? mark = null)
     {
+        mark?.Invoke("warmup");
         long checksum = workload.RunBatch(warmup);
+        if (mark != null)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                mark("warmup");
+                if (workload.RunBatch(warmup) != checksum) throw new InvalidOperationException("Unstable warmup result");
+            }
+        }
         long before = OperatingSystem.IsBrowser() ? 0 : CpuTicks();
         mark?.Invoke("begin");
         long start = Stopwatch.GetTimestamp();

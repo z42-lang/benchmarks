@@ -1,0 +1,13 @@
+{
+  "id": "stdlib.hashset_contains_large", "version": 1, "track": "library",
+  "title": "大集合成员查询", "generator": "distinct_keys", "oracle": "odd_count",
+  "references": ["stdlib/core.HashSet.md"],
+  "unit": "element",
+  "setup": "同哈希集合成员查询。正式输入是 32768 个各不相同的整数，计时前用奇数建表。16384 次命中与 16384 次未命中。",
+  "kernel": "按索引逐项查询集合并累计命中次数。建表和输入准备不计时。",
+  "vectors": [
+    {"input": [], "expected": 0},
+    {"input": [1000001, 1000004, 1032767, 1000000], "expected": 2},
+    {"input": [-2, 0, 2], "expected": 0}
+  ]
+}

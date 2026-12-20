@@ -14,12 +14,27 @@ string[] Variants(JsonValue plan) {
     return ModeKeys(false, plan.Get("z42_jit").AsBool());
 }
 
+string[] BrowserModes() {
+    return ["z42-interp", "csharp-interp", "csharp", "python"];
+}
+
+string[] ComparisonBases(JsonValue metrics) {
+    if (metrics.ContainsKey("csharp-interp")) return ["csharp-interp", "csharp", "python"];
+    return ["csharp", "python"];
+}
+
+string ModeLabel(JsonValue metrics, string lang) {
+    if (lang == "csharp" && metrics.ContainsKey("csharp-interp")) return "C# 默认";
+    return Label(lang);
+}
+
 string[] MetricKeys(JsonValue metrics) {
+    if (metrics.ContainsKey("csharp-interp")) return BrowserModes();
     return ModeKeys(metrics.ContainsKey("z42"), metrics.ContainsKey("z42-jit"));
 }
 
 string PackageKey(string variant) {
-    if (variant == "csharp") return "dotnet";
+    if (variant == "csharp" || variant == "csharp-interp") return "dotnet";
     if (variant == "python") return "python";
     Require(variant == "z42" || variant == "z42-jit" || variant == "z42-interp", "unknown variant " + variant);
     return "z42";
@@ -28,6 +43,7 @@ string PackageKey(string variant) {
 string Label(string variant) {
     if (variant == "z42-jit") return "z42 JIT";
     if (variant == "z42-interp") return "z42 解释";
+    if (variant == "csharp-interp") return "C# 解释";
     if (variant == "csharp") return "C#";
     if (variant == "python") return "Python";
     return "z42";

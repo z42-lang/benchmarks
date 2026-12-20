@@ -28,14 +28,14 @@ p{margin:4px 0;color:#465871}
 .versions{margin:12px 0;font-size:13px;line-height:1.8;overflow-wrap:anywhere;color:#125d55}
 nav{gap:8px;flex-wrap:wrap;margin:20px 0 14px}
 nav span{font-size:13px;margin-right:4px}
-.group{display:flex;align-items:center;gap:3px}
+.group{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
 .group+ .group{margin-left:auto}
 label{cursor:pointer;border:1px solid #d4dce6;padding:6px 15px;background:white;border-radius:7px;font-weight:600}
 label:hover{border-color:#11695e}
 input{position:absolute;width:1px;height:1px;opacity:0}
-#cpu:checked~nav [for=cpu],#wall:checked~nav [for=wall],#cs:checked~nav [for=cs],#py:checked~nav [for=py]{background:#20344f;color:#fff;border-color:#20344f}
-#cpu:focus-visible~nav [for=cpu],#wall:focus-visible~nav [for=wall],#cs:focus-visible~nav [for=cs],#py:focus-visible~nav [for=py]{outline:3px solid #d89414}
-#cpu:checked~* .wall,#wall:checked~* .cpu,#cs:checked~* .vs-python,#py:checked~* .vs-csharp{display:none}
+#cpu:checked~nav [for=cpu],#wall:checked~nav [for=wall],#ci:checked~nav [for=ci],#cs:checked~nav [for=cs],#py:checked~nav [for=py]{background:#20344f;color:#fff;border-color:#20344f}
+#cpu:focus-visible~nav [for=cpu],#wall:focus-visible~nav [for=wall],#ci:focus-visible~nav [for=ci],#cs:focus-visible~nav [for=cs],#py:focus-visible~nav [for=py]{outline:3px solid #d89414}
+#cpu:checked~* .wall,#wall:checked~* .cpu,#cs:checked~* .vs-python,#cs:checked~* .vs-csharp-interp,#py:checked~* .vs-csharp,#py:checked~* .vs-csharp-interp,#ci:checked~* .vs-csharp,#ci:checked~* .vs-python{display:none}
 .grid,section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .overview{background:white;border:1px solid #dce3ec;border-radius:12px;margin:0 0 20px;padding:10px 16px}
 .overview summary{font-size:15px;font-weight:600;color:#20344f}
@@ -64,6 +64,7 @@ h3{font-size:13px;margin:0 0 7px;color:#455971}
 i{background:#f0f3f7;border-radius:3px;overflow:hidden}
 i b{display:block;height:9px;border-radius:3px;background:#108574}
 .z42-interp i b{background:#8750ae}
+.csharp-interp i b{background:#8850ae}
 .csharp i b{background:#536bc3}
 .python i b{background:#da9035}
 summary{cursor:pointer;font-size:12px;padding:4px 0}
@@ -87,13 +88,14 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
 {{links}}
 <p>每项指标以所选基准为 1，相对值越小，消耗越少。基准为零时，其他配置显示原值。</p>
 {{time-inputs}}
-<input id="cs" type="radio" name="base"><input id="py" type="radio" name="base" checked>
+{{interp-input}}<input id="cs" type="radio" name="base"><input id="py" type="radio" name="base" checked>
 <nav id="overview">
 <div class="group"><span>时间指标</span>{{time-options}}</div>
-<div class="group"><span>对比基准</span><label for="cs">C#</label><label for="py">Python</label></div>
+<div class="group"><span>对比基准</span>{{interp-option}}<label for="cs">{{cs-label}}</label><label for="py">Python</label></div>
 </nav>
 """;
     bool browser = index.ContainsKey("browser");
+    bool split = browser && index.Get("cases").At(0).Get("metrics").ContainsKey("csharp-interp");
     bool wallOnly = browser && !index.ContainsKey("measurement");
     bool aggregate = index.ContainsKey("commit");
     var rounds = aggregate ? index.Get("rounds").AsLong().ToString() : "";
@@ -103,6 +105,9 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
             + (browser ? "<a href='summary.json'>原始数据</a>" : "<a href='history.html'>Z42 版本趋势</a> · <a href='stability.html'>运行稳定性</a>") + "</p>";
     }
     html = html.Replace("{{repository}}", RepositoryLink())
+        .Replace("{{interp-input}}", split ? "<input id='ci' type='radio' name='base'>" : "")
+        .Replace("{{interp-option}}", split ? "<label for='ci'>C# 解释</label>" : "")
+        .Replace("{{cs-label}}", split ? "C# 默认" : "C#")
         .Replace("{{platform}}", browser ? "Browser WebAssembly" : "Linux x64")
         .Replace("{{rounds}}", aggregate ? rounds + "轮中位数" : "单轮冒烟测试")
         .Replace("{{time-inputs}}", wallOnly ? "" : "<input id='cpu' type='radio' name='time' checked><input id='wall' type='radio' name='time'>")
@@ -118,5 +123,6 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
     else html += "CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString()
         + " 刻度，任一轮低于 10 刻度时不换算。峰值为独立内存轮的进程 VmHWM，含运行时和输入。仅供复测，不用于排名。"
         + (aggregate ? "" : "<br>运行 ID　" + Escape(index.Get("run").AsString()));
+    if (split) html += "每项独立加载运行时。三段等长预热中，后两段任一不足 1 ms 标为过短，较慢一段超过较快一段 20% 标为波动。所有轮次均计入中位数。";
     return html + "</footer></main></body></html>";
 }

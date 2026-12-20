@@ -18,6 +18,23 @@ JsonValue Workload(JsonValue spec, int size) {
         input.Set("q", data);
         return input;
     }
+    if (generator == "wide_pairs" || generator == "sparse_positive" || generator == "distinct_keys") {
+        // Keep the permutation arithmetic and every running sum within int32.
+        Require(size <= 32768, "distribution exceeds supported size");
+        for (int i = 0; i < size; i++) {
+            int x = (i * 25173 + 13849) % 32768;
+            if (generator == "wide_pairs") {
+                int magnitude = 1500000000 + (i / 2 * 73) % 65521;
+                data.Add(JsonValue.OfLong(i % 2 == 0 ? magnitude : 1 - magnitude));
+            } else if (generator == "sparse_positive") {
+                int magnitude = 1000 + x;
+                data.Add(JsonValue.OfLong(x < 1024 ? magnitude : -magnitude));
+            } else {
+                data.Add(JsonValue.OfLong(1000000 + x));
+            }
+        }
+        return data;
+    }
     bool tags = generator == "tags";
     Require(tags || generator == "integers", spec.Get("id").AsString() + " unknown generator " + generator);
     for (int i = 0; i < size; i++) {
