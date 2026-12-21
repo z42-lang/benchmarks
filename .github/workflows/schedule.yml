@@ -1,0 +1,47 @@
+name: Check benchmark schedule
+
+on:
+  schedule:
+    - cron: '8,23,38,53 * * * *'
+
+# Keep delayed checks out of the main benchmark queue. Only one check may dispatch.
+concurrency:
+  group: benchmark-schedule
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  check:
+    if: github.repository == 'z42-lang/benchmarks' && github.ref == 'refs/heads/main' && vars.BENCHMARK_PAGES != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Fill the current three-hour UTC window
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          now=$(date -u +%s)
+          start=$(date -u -d "@$((now / 10800 * 10800))" +%FT%TZ)
+          echo "Checking main benchmarks since $start" >> "$GITHUB_STEP_SUMMARY"
+
+          # Include older active runs, and count pushes and manual runs too.
+          since=$(date -u -d "@$((now - 86400))" +%FT%TZ)
+          runs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/benchmarks.yml/runs?branch=main&created=%3E%3D$since&per_page=100" \
+            --jq '.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch" or .event == "schedule") |
+              {created_at, status, conclusion}')
+          reason=$(jq -rs --arg start "$start" '
+            map(select(.created_at >= $start)) as $current |
+            if any(.status != "completed") then "Main benchmark already queued or running"
+            elif any($current[]; .conclusion == "success") then "Already measured in this window"
+            elif ($current | length) >= 2 then "Retry limit reached for this window"
+            else "" end' <<< "$runs")
+          if [[ -n "$reason" ]]; then
+            echo "$reason" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh workflow run benchmarks.yml --repo "$GITHUB_REPOSITORY" --ref main
+          echo "Requested main benchmarks" >> "$GITHUB_STEP_SUMMARY"
