@@ -5,8 +5,6 @@ on:
     branches: ['**']
   pull_request:
   workflow_dispatch:
-  schedule:
-    - cron: '23 */3 * * *'
 
 # Serialize the entire restore → measure → publish cycle on main.
 concurrency:
@@ -20,9 +18,7 @@ jobs:
   snapshot:
     # Same-repository PR commits already have a push check.
     if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) &&
-      (github.event_name != 'schedule' ||
-       (github.repository == 'z42-lang/benchmarks' && github.ref == 'refs/heads/main' && vars.BENCHMARK_PAGES != 'false'))
+      github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
