@@ -1,0 +1,4 @@
+{
+  "records": 3,
+  "text": "[{\"id\":7,\"active\":true,\"meta\":{\"score\":-3,\"name\":\"abc\\nx\"},\"tags\":[1,null]},{\"id\":2,\"active\":false,\"meta\":{\"score\":11,\"name\":\"a\\\\b\"},\"tags\":[]},{\"id\":0,\"active\":true,\"meta\":{\"score\":5,\"name\":\"\"},\"tags\":[null]}]"
+}

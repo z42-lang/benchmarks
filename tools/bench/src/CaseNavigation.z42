@@ -21,6 +21,7 @@ string AreaLabel(string area) {
     if (area == "language") return "语言机制";
     if (area == "stdlib") return "标准库";
     if (area == "algorithm") return "算法";
+    if (area == "json") return "JSON";
     return Escape(area);
 }
 

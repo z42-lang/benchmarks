@@ -1,0 +1,12 @@
+{
+  "id": "json.parse", "version": 1, "track": "library",
+  "title": "JSON 解析", "generator": "json_records", "oracle": "json_parse",
+  "references": ["stdlib/json.md"],
+  "unit": "record",
+  "setup": "准备紧凑 JSON 文本。",
+  "kernel": "每轮调用标准库将整段文本解析为可查询的 JSON 树，累加记录数，计时后校验末轮完整结果。",
+  "vectors": [
+    {"input": {"records":0,"text":"[]"}, "expected": {"checksum":0,"output":[]}},
+    {"dataset": "json/v1/mixed.json", "expected": {"checksum":3,"output":[{"id":7,"active":true,"meta":{"score":-3,"name":"abc\nx"},"tags":[1,null]},{"id":2,"active":false,"meta":{"score":11,"name":"a\\b"},"tags":[]},{"id":0,"active":true,"meta":{"score":5,"name":""},"tags":[null]}]}}
+  ]
+}

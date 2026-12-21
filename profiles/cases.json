@@ -23,5 +23,8 @@
   {"case": "algorithm.linear_search", "elements": 256, "iterations": 4096, "warmup": 32},
   {"case": "basic.int_sum_wide", "elements": 8192, "iterations": 32768, "warmup": 32},
   {"case": "basic.positive_sum_sparse", "elements": 8192, "iterations": 32768, "warmup": 32},
-  {"case": "stdlib.hashset_contains_large", "elements": 32768, "iterations": 1024, "warmup": 32}
+  {"case": "stdlib.hashset_contains_large", "elements": 32768, "iterations": 1024, "warmup": 32},
+  {"case": "json.parse", "elements": 32, "iterations": 8192, "warmup": 32},
+  {"case": "json.stringify", "elements": 32, "iterations": 8192, "warmup": 32},
+  {"case": "json.field_read", "elements": 32, "iterations": 131072, "warmup": 32}
 ]

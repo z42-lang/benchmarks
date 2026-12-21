@@ -29,6 +29,9 @@ static class Registry
         "stdlib.hashset_contains" => new HashSetContainsCase(input),
         "stdlib.hashset_contains_large" => new HashSetContainsCase(input),
         "algorithm.linear_search" => new LinearSearchCase(input),
+        "json.field_read" => new JsonFieldReadCase(input),
+        "json.stringify" => new JsonStringifyCase(input),
+        "json.parse" => new JsonParseCase(input),
         _ => throw new ArgumentException(id)
     };
 }
