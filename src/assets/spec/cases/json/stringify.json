@@ -1,0 +1,12 @@
+{
+  "id": "json.stringify", "version": 1, "track": "library",
+  "title": "JSON 紧凑序列化", "generator": "json_records", "oracle": "json_stringify",
+  "references": ["stdlib/json.md"],
+  "unit": "record",
+  "setup": "将文本解析为标准库 JSON 树。",
+  "kernel": "每轮将整棵树序列化为无多余空白的字符串，保持键顺序，累加字符串长度，计时后逐字符校验末轮文本。",
+  "vectors": [
+    {"input": {"records":0,"text":"[]"}, "expected": {"checksum":2,"output":"[]"}},
+    {"dataset": "json/v1/mixed.json", "expected": {"checksum":210,"output":"[{\"id\":7,\"active\":true,\"meta\":{\"score\":-3,\"name\":\"abc\\nx\"},\"tags\":[1,null]},{\"id\":2,\"active\":false,\"meta\":{\"score\":11,\"name\":\"a\\\\b\"},\"tags\":[]},{\"id\":0,\"active\":true,\"meta\":{\"score\":5,\"name\":\"\"},\"tags\":[null]}]"}}
+  ]
+}

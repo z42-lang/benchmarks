@@ -2,11 +2,13 @@ namespace Bench;
 using Std.Json;
 
 int InputSize(JsonValue spec, JsonValue input) {
+    if (spec.Get("generator").AsString() == "json_records") return (int)input.Get("records").AsLong();
     return spec.Get("generator").AsString() == "queries" ? input.Get("q").Length() : input.Length();
 }
 
 JsonValue Workload(JsonValue spec, int size) {
     var generator = spec.Get("generator").AsString();
+    if (generator == "json_records") return JsonRecords(size);
     var data = JsonValue.OfArray();
     if (generator == "queries") {
         // Fixed sorted table with duplicates. Queries include both outer boundaries.

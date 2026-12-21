@@ -1,0 +1,39 @@
+namespace Bench;
+using Std.Json;
+
+// Construct the reference text independently of the serializer under test.
+JsonValue JsonRecords(int size) {
+    string text = "[";
+    for (int i = 0; i < size; i++) {
+        if (i > 0) text += ",";
+        string active = i % 3 == 0 ? "false" : "true";
+        int score = (i * 37) % 101 - 50;
+        text += "{\"id\":" + i.ToString() + ",\"active\":" + active
+              + ",\"meta\":{\"score\":" + score.ToString() + ",\"name\":\"row\\n" + i.ToString()
+              + "\"},\"tags\":[1,null]}";
+    }
+    var input = JsonValue.OfObject();
+    input.Set("records", JsonValue.OfLong(size));
+    input.Set("text", JsonValue.OfString(text + "]"));
+    return input;
+}
+
+JsonValue JsonOracle(string rule, JsonValue input) {
+    var text = input.Get("text").AsString();
+    var records = JsonValue.Parse(text);
+    Require(records.IsArray() && records.Length() == input.Get("records").AsLong(), "JSON record count");
+    if (rule == "json_fields") {
+        var scores = JsonValue.OfArray();
+        for (int i = 0; i < records.Length(); i++) {
+            var row = records.At(i);
+            scores.Add(row.Get("active").AsBool() ? row.Get("meta").Get("score") : JsonValue.OfLong(0));
+        }
+        return scores;
+    }
+    Require(rule == "json_parse" || rule == "json_stringify", "unknown JSON oracle " + rule);
+    bool parse = rule == "json_parse";
+    var expected = JsonValue.OfObject();
+    expected.Set("checksum", JsonValue.OfLong(parse ? records.Length() : text.Length));
+    expected.Set("output", parse ? records : input.Get("text"));
+    return expected;
+}

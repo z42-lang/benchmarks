@@ -29,6 +29,7 @@ JsonValue SortedAnswer(JsonValue data) {
 JsonValue Oracle(JsonValue spec, JsonValue data) {
     var id = spec.Get("id").AsString();
     var rule = spec.Get("oracle").AsString();
+    if (spec.Get("generator").AsString() == "json_records") return JsonOracle(rule, data);
     if (rule == "lower_bound") {
         var a = data.Get("a");
         var q = data.Get("q");

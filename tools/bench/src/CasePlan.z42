@@ -58,6 +58,7 @@ JsonValue PrepareInputs(JsonValue config) {
 // Array kernels consume a rotating element per call, then emit the entire last
 // result outside the clock. Warmup and measurement each start at index zero.
 long BatchChecksum(JsonValue expected, long count) {
+    if (expected.IsObject()) return expected.Get("checksum").AsLong() * count;
     if (!expected.IsArray()) return expected.AsLong() * count;
     int n = expected.Length();
     if (n == 0) return 0;
@@ -73,5 +74,16 @@ long BatchChecksum(JsonValue expected, long count) {
 bool Matches(JsonValue row, JsonValue expected, long size, long loops, long warmup) {
     if (row.Get("ops").AsLong() != size * loops) return false;
     if (row.Get("checksum").AsLong() != BatchChecksum(expected, loops) + BatchChecksum(expected, warmup)) return false;
-    return !expected.IsArray() || (row.ContainsKey("output") && JsonValue.Stringify(row.Get("output")) == JsonValue.Stringify(expected));
+    if (!expected.IsArray() && !expected.IsObject()) return true;
+    var output = expected.IsObject() ? expected.Get("output") : expected;
+    return row.ContainsKey("output") && JsonValue.Stringify(row.Get("output")) == JsonValue.Stringify(output);
+}
+
+// Equal lengths and checksums must never mask a different document.
+void CheckBatchOutput() {
+    var expected = JsonValue.Parse("""{"checksum":3,"output":"[1]"}""");
+    var row = JsonValue.Parse("""{"ops":2,"checksum":9,"output":"[2]"}""");
+    Require(!Matches(row, expected, 1, 2, 1), "different batch output");
+    row.Set("output", expected.Get("output"));
+    Require(Matches(row, expected, 1, 2, 1), "matching batch output");
 }

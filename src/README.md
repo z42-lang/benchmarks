@@ -69,3 +69,13 @@
 ### 批次约定
 
 Runner 调用 `RunBatch(count)`（Python 为 `run_batch`）完成预热和正式测量。Linux 预热一段，浏览器预热三段并检查三段校验和一致。每批从索引 0 开始，返回本批校验和。标量逐次累加，序列逐次取 `output[i % size]` 累加，空序列跳过取值。一段预热与正式批次的校验和相加，操作数只统计正式批次。完整序列在计时和峰值采样结束后写入结果。热循环直接调用算法，禁止逐次查询注册表或通过通用回调分派。
+
+### JSON 类库用例
+
+[共享生成器](../tools/bench/src/JsonRecords.z42) 生成同一份紧凑 ASCII 文本，每轮处理整个数组，按记录数折算。计时输入只含整数、布尔值、字符串、数组、对象和 null，避免浮点格式和 Unicode 转义策略影响逐字符校验。
+
+- `json.parse` 从字符串构建可查询的 JSON 树。C# 使用 System.Text.Json 的 JsonElement，Python 使用 json.loads，Z42 使用 JsonValue.Parse。各库对字符串和数值的解码时机不同，解析结果应结合字段读取一起看。
+- `json.stringify` 从预先解析的树输出紧凑字符串，要求保留键顺序。
+- `json.field_read` 从预先解析的树按名称读取 active，仅对启用的记录读取 meta.score，结果写入预分配数组。
+
+解析和序列化的期望值使用 `{"checksum": …, "output": …}`。每轮只累加记录数或文本长度，计时后再校验末轮的完整结构或字符串。

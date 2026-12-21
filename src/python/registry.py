@@ -3,6 +3,9 @@ from cases.algorithm.gcd_sum import GcdSumCase
 from cases.algorithm.insertion_sort import InsertionSortCase
 from cases.algorithm.linear_search import LinearSearchCase
 from cases.algorithm.max_subarray import MaxSubarrayCase
+from cases.json.field_read import JsonFieldReadCase
+from cases.json.stringify import JsonStringifyCase
+from cases.json.parse import JsonParseCase
 from cases.basic.double_square_sum import DoubleSquareSumCase
 from cases.basic.field_sum import FieldSumCase
 from cases.basic.int_sum import IntSumCase
@@ -41,4 +44,7 @@ CASES = {
     "stdlib.hashset_contains": HashSetContainsCase,
     "stdlib.hashset_contains_large": HashSetContainsCase,
     "algorithm.linear_search": LinearSearchCase,
+    "json.field_read": JsonFieldReadCase,
+    "json.stringify": JsonStringifyCase,
+    "json.parse": JsonParseCase,
 }

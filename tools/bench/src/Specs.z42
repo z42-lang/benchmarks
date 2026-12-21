@@ -22,6 +22,7 @@ void ListCases() {
 
 void Check(bool gaps) {
     CheckVariants();
+    CheckBatchOutput();
     CheckRelative();
     CheckNavigation();
     CheckBrowserContract();

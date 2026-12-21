@@ -1,0 +1,12 @@
+{
+  "id": "json.field_read", "version": 1, "track": "library",
+  "title": "JSON 嵌套字段读取", "generator": "json_records", "oracle": "json_fields",
+  "references": ["stdlib/json.md"],
+  "unit": "record",
+  "setup": "解析文本并预分配整数输出数组。",
+  "kernel": "顺序访问每条记录，active 为真时读取 meta.score，否则写入 0。计时后校验完整数组。",
+  "vectors": [
+    {"input": {"records":0,"text":"[]"}, "expected": []},
+    {"dataset": "json/v1/mixed.json", "expected": [-3,0,5]}
+  ]
+}

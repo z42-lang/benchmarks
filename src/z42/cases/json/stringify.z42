@@ -1,0 +1,30 @@
+namespace Candidate;
+using Std.Json;
+
+public class JsonStringifyCase : Workload {
+    private JsonValue records;
+    private string output;
+
+    public JsonStringifyCase(JsonValue input) {
+        records = JsonValue.Parse(input.Get("text").AsString());
+        output = "";
+    }
+
+    public override int Size() { return records.Length(); }
+
+    public override long RunBatch(int count) {
+        var source = records;
+        var value = output;
+        long checksum = 0;
+        for (int i = 0; i < count; i++) {
+            value = JsonValue.Stringify(source);
+            checksum += value.Length;
+        }
+        output = value;
+        return checksum;
+    }
+
+    public override void WriteOutput(JsonValue result) {
+        result.Set("output", JsonValue.OfString(output));
+    }
+}
