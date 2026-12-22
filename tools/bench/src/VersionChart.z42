@@ -1,0 +1,84 @@
+namespace Bench;
+using Std.Json;
+
+// Only normalized readings belong on the ratio axis. Raw values remain in the inspector.
+JsonValue ChartValue(JsonValue metrics, string mode, string key, string basis) {
+    if (metrics.IsNull() || !metrics.ContainsKey(mode)) return JsonValue.OfNull();
+    var value = metrics.Get(mode).Get(key);
+    if (basis == "raw" || value.IsNull()) return value;
+    if (!metrics.ContainsKey(basis)) return JsonValue.OfNull();
+    var reference = metrics.Get(basis).Get(key);
+    if (reference.IsNull() || reference.AsDouble() <= 0) return JsonValue.OfNull();
+    return JsonValue.OfDouble(value.AsDouble() / reference.AsDouble());
+}
+
+bool ConnectVersions(JsonValue entries, JsonValue rows, int i, string basis) {
+    var a = entries.At(i - 1);
+    var b = entries.At(i);
+    if (basis == "raw") return a.Get("cpu_model").AsString() == b.Get("cpu_model").AsString();
+    return rows.At(i - 1).Get(basis).Get("version").AsString() == rows.At(i).Get(basis).Get("version").AsString();
+}
+
+string ChartY(double value, double scale) {
+    return Math.Round(124.0 - 110.0 * value / scale, 2).ToString();
+}
+
+string VersionChart(JsonValue entries, JsonValue rows, string mode, string key, string basis) {
+    double scale = basis == "raw" ? 0.0 : 1.0;
+    var values = JsonValue.OfArray();
+    for (int i = 0; i < rows.Length(); i++) {
+        var value = ChartValue(rows.At(i), mode, key, basis);
+        values.Add(value);
+        if (!value.IsNull() && value.AsDouble() > scale) scale = value.AsDouble();
+    }
+    if (scale == 0.0) scale = 1.0;
+    var svg = "<div class='graph metricOption basisOption " + key + " " + basis + "'><svg aria-hidden='true' viewBox='0 0 600 138' preserveAspectRatio='none'><path d='M0 124H600' stroke='#d8e2ec'/>";
+    if (basis != "raw") svg += "<path d='M0 " + ChartY(1.0, scale) + "H600' stroke='#768499' stroke-dasharray='5 4'/>";
+    var previous = "";
+    for (int i = 0; i < values.Length(); i++) {
+        var value = values.At(i);
+        if (value.IsNull()) {
+            previous = "";
+            continue;
+        }
+        var x = Math.Round(600.0 * (i + 0.5) / values.Length(), 2).ToString();
+        var xy = x + " " + ChartY(value.AsDouble(), scale);
+        if (previous != "" && ConnectVersions(entries, rows, i, basis)) {
+            svg += "<path d='M" + previous + " L" + xy + "' stroke='currentColor' stroke-width='2'/>";
+        }
+        svg += "<path d='M" + xy + "h0' stroke='currentColor' stroke-width='7' stroke-linecap='round'/>";
+        previous = xy;
+    }
+    var unit = basis == "raw" ? (key == "peak_mib" ? " MiB" : " ns/op") : "×";
+    return svg + "</svg><small>" + Escape(Display(scale)) + unit + "</small></div>";
+}
+
+string ReadingText(JsonValue value) {
+    return value.IsNull() ? "缺测" : MetricText(value);
+}
+
+string VersionReading(JsonValue entries, JsonValue rows, int i, string mode, string key, string basis) {
+    var metrics = rows.At(i);
+    var value = ChartValue(metrics, mode, key, basis);
+    var text = ReadingText(value);
+    var info = "";
+    if (basis != "raw") {
+        if (metrics.IsNull() || !metrics.ContainsKey(basis)) return "缺少基准";
+        var reference = metrics.Get(basis);
+        var number = reference.Get(key);
+        if (!number.IsNull() && number.AsDouble() == 0.0) return "基准为 0，使用原值";
+        if (!value.IsNull()) text += "×";
+        info = "<br>" + Escape(reference.Get("version").AsString()) + " · " + ReadingText(number)
+            + (number.IsNull() ? "" : (key == "peak_mib" ? " MiB" : " ns/op"));
+    }
+    var delta = "—";
+    if (i > 0 && !value.IsNull()) {
+        var last = ChartValue(rows.At(i - 1), mode, key, basis);
+        if (!last.IsNull() && last.AsDouble() > 0 && ConnectVersions(entries, rows, i, basis)) {
+            double change = (value.AsDouble() / last.AsDouble() - 1.0) * 100.0;
+            delta = (change > 0 ? "+" : "") + Escape(Display(change)) + "%";
+        }
+    }
+    if (basis == "raw" && !value.IsNull()) text += key == "peak_mib" ? " MiB" : " ns/op";
+    return "<strong>" + text + "</strong>　较上版 " + delta + info;
+}

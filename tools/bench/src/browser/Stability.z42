@@ -1,0 +1,33 @@
+namespace Bench;
+using Std.Json;
+
+// The browser stores per-mode sample arrays, not separate process reports.
+// Convert accepted samples in rotation order. A round has no individual timestamp.
+JsonValue BrowserStability(JsonValue report) {
+    var data = JsonValue.OfObject();
+    data.Set("browser", report.Get("browser"));
+    data.Set("summary", report);
+    var rows = JsonValue.OfArray();
+    var cases = report.Get("cases");
+    for (int i = 0; i < cases.Length(); i++) {
+        var item = cases.At(i);
+        var row = JsonValue.OfObject();
+        row.Set("case", item.Get("case"));
+        row.Set("title", item.Get("title"));
+        var series = JsonValue.OfObject();
+        var samples = item.Get("metrics").Get("z42-interp");
+        long ops = item.Get("elements").AsLong() * item.Get("iterations").AsLong();
+        foreach (var key in ["cpu_ns", "wall_ns", "sampled_rss_bytes"]) {
+            bool memory = key == "sampled_rss_bytes";
+            var values = JsonValue.OfArray();
+            for (int j = 0; j < report.Get("rounds").AsLong(); j++) {
+                values.Add(JsonValue.OfDouble(samples.Get(key).At(j).AsDouble() / (memory ? 1048576.0 : (double)ops)));
+            }
+            series.Set(memory ? "peak_mib" : key + "_per_op", SampleTrend(values, true));
+        }
+        row.Set("z42-interp", series);
+        rows.Add(row);
+    }
+    data.Set("comparisons", rows);
+    return data;
+}

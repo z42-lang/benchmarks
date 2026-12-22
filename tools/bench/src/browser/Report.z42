@@ -79,6 +79,9 @@ JsonValue BrowserReport(JsonValue cases, string digest) {
     var report = JsonValue.OfObject();
     report.Set("commit", JsonValue.OfString(git.Stdout.Trim()));
     report.Set("target", JsonValue.OfString("browser-wasm"));
+    report.Set("cpu_model", JsonValue.OfString(HostCpuModel()));
+    report.Set("started_ms", JsonValue.OfLong(Environment.GetCurrentTimeMs()));
+    report.Set("history_format", JsonValue.OfLong(1));
     report.Set("platform", JsonValue.OfString("Chromium wasm32"));
     report.Set("format", JsonValue.OfLong(2));
     report.Set("z42_sha256", JsonValue.OfString(digest));
@@ -95,6 +98,14 @@ JsonValue BrowserReport(JsonValue cases, string digest) {
 void SaveBrowser(JsonValue report) {
     CheckBrowserReport(report);
     Directory.Create("artifacts/browser-wasm");
+    foreach (var lang in BrowserModes()) {
+        var cases = report.Get("cases");
+        for (int i = 0; i < cases.Length(); i++) {
+            cases.At(i).Get("metrics").Get(lang).Set("version", report.Get("versions").Get(lang));
+        }
+    }
+    WriteNightlies(report, "artifacts/browser-wasm/");
+    File.WriteAllTextAtomic("artifacts/browser-wasm/stability.html", RenderRuns(BrowserStability(report), true));
     File.WriteAllTextAtomic("artifacts/browser-wasm/summary.json", JsonValue.StringifyPretty(report));
     File.WriteAllTextAtomic("artifacts/browser-wasm/report.html", HtmlReport(report));
 }
@@ -137,9 +148,13 @@ void CheckBrowserContract() {
     report.Get("versions").Set("csharp-interp", JsonValue.OfString(".NET"));
     report.Set("rounds", JsonValue.OfLong(4));
     report.Set("cases", cases);
+    var trend = BrowserStability(report).Get("comparisons").At(0).Get("z42-interp");
+    Require(trend.Get("wall_ns_per_op").Get("values").At(0).AsDouble() == 9.0 &&
+        trend.Get("wall_ns_per_op").Get("median").AsDouble() == 5.0 &&
+        trend.Get("peak_mib").Get("median").AsDouble() == 2.0, "browser stability samples");
     var html = HtmlReport(report);
     Require(html.Contains("A &amp; B") && html.Contains("vs-python selected'>1</span>") && !html.Contains("z42 JIT") && html.Contains("C# 解释") && html.Contains("C# 默认") && html.Contains("Jiterpreter") && html.Contains("vs-csharp-interp selected") && html.Contains("三段预热"), "browser HTML");
     Require(html.Contains("用例概览") && html.Contains("#case-basic.test") && html.Contains("采样峰值 RSS") && html.Contains("主线程 CPU"), "browser details");
-    Require(html.Contains("for=\"cs\"") && !html.Contains("CPU 刻度") && !html.Contains("峰值字节") && !html.Contains("history.html"), "browser metrics");
+    Require(html.Contains("for=\"cs\"") && !html.Contains("CPU 刻度") && !html.Contains("峰值字节") && html.Contains("history.html") && html.Contains("stability.html"), "browser metrics");
     Require(PlatformNav(html, "../../index.html").Contains("../../index.html"), "browser navigation");
 }

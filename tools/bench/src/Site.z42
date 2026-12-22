@@ -37,8 +37,8 @@ h2{margin:0}a{display:inline-block;margin:4px 16px 4px 0;text-underline-offset:4
             + " · " + entry.Get("cases").AsLong().ToString() + " 个用例 · "
             + entry.Get("rounds").AsLong().ToString() + " 轮</p>"
             + "<a href='" + dir + "report.html'>查看对比报告 →</a>"
-            + (!HasHistory(entry) ? "" : "<a href='" + dir + "history.html'>Z42 版本趋势</a>"
-            + "<a href='" + dir + "stability.html'>运行稳定性</a>")
+            + "<a href='" + dir + "history.html'>Z42 版本趋势</a>"
+            + "<a href='" + dir + "stability.html'>运行稳定性</a>"
             + "<a href='" + dir + "summary.json'>JSON 数据</a></article>";
     }
     return html + "<a href='platforms.json'>平台索引 JSON</a></main></body></html>";
