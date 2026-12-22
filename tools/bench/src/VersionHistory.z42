@@ -4,12 +4,15 @@ using Std.IO;
 using Std.Json;
 using Std.Collections;
 
-// Project both fresh and restored summaries onto the same Z42-only schema.
+// Project both fresh and restored summaries onto the same schema of Z42 readings and their same-run baselines.
 JsonValue NightlyPoint(JsonValue report) {
     var point = JsonValue.OfObject();
     foreach (var key in ["commit", "z42_commit", "z42_sha256", "cpu_model", "started_ms", "rounds"]) {
         Require(report.ContainsKey(key), "missing nightly field " + key);
         point.Set(key, report.Get(key));
+    }
+    foreach (var key in ["measurement", "browser"]) {
+        if (report.ContainsKey(key)) point.Set(key, report.Get(key));
     }
     CheckNightlyHash(point.Get("z42_sha256").AsString());
     Require(point.Get("commit").AsString().Length == 40, "invalid nightly identity");
@@ -28,7 +31,7 @@ JsonValue NightlyPoint(JsonValue report) {
         var metrics = JsonValue.OfObject();
         var source = item.Get("metrics");
         Require(source.ContainsKey("z42-interp"), "missing interpreter");
-        foreach (var mode in ["z42-interp", "z42-jit"]) {
+        foreach (var mode in ["z42-interp", "z42-jit", "python", "csharp", "csharp-interp"]) {
             if (!source.ContainsKey(mode)) continue;
             var values = JsonValue.OfObject();
             foreach (var key in ["cpu_ns_per_op", "wall_ns_per_op", "peak_mib", "version"]) {
@@ -69,6 +72,29 @@ JsonValue MergeNightlies(JsonValue previous, JsonValue report) {
     return archive;
 }
 
+// The original archive discarded baselines. Match the complete projected
+// measurement, including workload, timestamp and Z42 values, never just the SDK.
+void RestoreBaselines(JsonValue previous) {
+    if (previous.Get("target").AsString() != "linux-x64") return;
+    var path = "src/assets/history/linux-x64-baselines.json";
+    var entries = previous.Get("entries");
+    var references = JsonValue.OfNull();
+    for (int i = 0; i < entries.Length(); i++) {
+        var point = entries.At(i);
+        var rows = point.Get("cases");
+        if (rows.At(0).Get("metrics").ContainsKey("python")) continue;
+        var digest = Sha256.HashStringHex(JsonValue.Stringify(NightlyPoint(point)));
+        if (references.IsNull()) references = JsonValue.Parse(File.ReadAllText(path));
+        if (!references.ContainsKey(digest)) continue;
+        var cases = references.Get(digest).Get("cases");
+        for (int j = 0; j < rows.Length(); j++) {
+            var row = rows.At(j);
+            var bases = cases.Get(row.Get("case").AsString());
+            foreach (var lang in ["python", "csharp"]) row.Get("metrics").Set(lang, bases.Get(lang));
+        }
+    }
+}
+
 void WriteNightlies(JsonValue report, string dir) {
     var target = report.Get("target").AsString();
     SiteId(target);
@@ -76,6 +102,20 @@ void WriteNightlies(JsonValue report, string dir) {
     if (!File.Exists(path)) path = "src/assets/history/" + target + ".json";
     var previous = JsonValue.OfNull();
     if (File.Exists(path)) previous = JsonValue.Parse(File.ReadAllText(path));
+    var summary = "artifacts/previous-summary-" + target + ".json";
+    if (File.Exists(summary)) {
+        var restored = JsonValue.Parse(File.ReadAllText(summary));
+        SameField(report, restored, "target", target);
+        Require(!previous.IsNull(), "missing previous history");
+        var entries = previous.Get("entries");
+        var last = entries.At(entries.Length() - 1);
+        foreach (var key in ["commit", "started_ms", "z42_sha256", "cpu_model", "rounds"]) SameField(last, restored, key, target);
+        previous = MergeNightlies(previous, restored);
+    }
+    if (!previous.IsNull()) {
+        SameField(report, previous, "target", target);
+        RestoreBaselines(previous);
+    }
     var archive = MergeNightlies(previous, report);
     File.WriteAllTextAtomic(dir + "history.json", JsonValue.Stringify(archive));
     File.WriteAllTextAtomic(dir + "history.html", NightlyHtml(archive));
@@ -86,8 +126,8 @@ void CheckVersionHistory() {
     var report = JsonValue.Parse(JsonValue.Stringify(seed.Get("entries").At(1)));
     report.Set("target", seed.Get("target"));
     var row = report.Get("cases").At(0);
-    row.Get("metrics").Set("python", JsonValue.OfObject());
-    row.Get("metrics").Set("csharp", JsonValue.OfObject());
+    row.Get("metrics").Set("python", JsonValue.Parse(JsonValue.Stringify(row.Get("metrics").Get("z42-interp"))));
+    row.Get("metrics").Set("csharp", JsonValue.Parse(JsonValue.Stringify(row.Get("metrics").Get("z42-interp"))));
     row.Get("metrics").Get("python").Set("version", JsonValue.OfString("cpython-3.12.14"));
     row.Get("metrics").Get("csharp").Set("version", JsonValue.OfString("dotnet-runtime-11.0.1"));
     Require(ReportVersions(report).Contains("CPython 3.12.14"), "archived Python version");
@@ -96,11 +136,19 @@ void CheckVersionHistory() {
     Require(Z42Build(seed.Get("entries").At(0)).Contains("SDK cdd949ae") && Z42Build(report).Contains("88f5baa"), "nightly build identity");
     var single = MergeNightlies(JsonValue.OfNull(), report);
     var html = NightlyHtml(single);
-    Require(html.Contains("1 个 SDK") && html.Contains("z42-jit") && !html.Contains("id=python") && !html.Contains("CPython") && html.Contains("88f5baa"), "single nightly");
+    Require(html.Contains("1 个 SDK") && html.Contains("z42-jit") && html.Contains("id=python") && html.Contains("class=pick") && html.Contains("88f5baa"), "single nightly");
     var history = MergeNightlies(seed, report);
+    var legacy = history.Get("entries").At(0).Get("cases").At(0).Get("metrics");
+    Require(ChartValue(legacy, "z42-interp", "peak_mib", "python").IsNull(), "no invented baseline");
+    RestoreBaselines(history);
+    Require(legacy.ContainsKey("python") && legacy.ContainsKey("csharp"), "original archive migration");
+    var test = JsonValue.Parse("""{"z42-interp":{"peak_mib":2},"python":{"peak_mib":4},"csharp":{"peak_mib":0}}""");
+    Require(ChartValue(test, "z42-interp", "peak_mib", "python").AsDouble() == 0.5 &&
+        ChartValue(test, "z42-interp", "peak_mib", "csharp").IsNull() &&
+        ChartValue(test, "z42-interp", "peak_mib", "raw").AsDouble() == 2.0, "ratio and zero basis");
     var text = JsonValue.Stringify(history);
-    Require(history.Get("entries").Length() == 2 && !text.Contains("python") && !text.Contains("csharp"), "deduplicate and filter");
-    Require(!NightlyHtml(history).Contains(" L215 "), "different CPUs");
+    Require(history.Get("entries").Length() == 2 && text.Contains("python") && text.Contains("csharp"), "deduplicate and filter");
+    Require(!ConnectVersions(history.Get("entries"), JsonValue.OfArray(), 1, "raw"), "different CPUs");
     report.Set("z42_sha256", JsonValue.OfString(Sha256.HashStringHex("next")));
     var metrics = JsonValue.OfObject();
     metrics.Set("z42-interp", row.Get("metrics").Get("z42-interp"));
@@ -108,8 +156,8 @@ void CheckVersionHistory() {
     row.Get("metrics").Get("z42-interp").Set("cpu_ns_per_op", JsonValue.OfNull());
     var next = MergeNightlies(history, report);
     Require(next.Get("entries").Length() == 3 && !NightlyHtml(next).Contains("id=z42-jit"), "interpreter only");
-    Require(NightlyHtml(next).Contains(" L215 ") && NightlyHtml(next).Contains("缺测</li>"), "same CPU trend and missing sample");
-    Require(FindReading(report, row, "z42-jit").IsNull(), "missing mode");
+    Require(NightlyHtml(next).Contains(" L500 ") && NightlyHtml(next).Contains("缺测"), "same CPU trend and missing sample");
+    Require(ChartValue(FindMetrics(report, row), "z42-jit", "peak_mib", "raw").IsNull(), "missing mode");
     row.Set("warmup", JsonValue.OfLong(99));
-    Require(FindReading(seed.Get("entries").At(1), row, "z42-interp").IsNull(), "different workload");
+    Require(FindMetrics(seed.Get("entries").At(1), row).IsNull(), "different workload");
 }

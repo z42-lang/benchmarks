@@ -68,13 +68,14 @@ string RunVersion(JsonValue run, string lang) {
 }
 
 string HistoryPanel(JsonValue data, string lang) {
-    var runs = data.Get("runs");
+    bool browser = data.ContainsKey("browser");
+    var runs = browser ? JsonValue.OfNull() : data.Get("runs");
     var rows = data.Get("comparisons");
     double range = TrendRange(rows, lang);
-    var first = runs.At(0);
-    var last = runs.At(runs.Length() - 1);
+    var first = browser ? data.Get("summary") : runs.At(0);
+    var last = browser ? first : runs.At(runs.Length() - 1);
     var version = RunVersion(first, lang);
-    bool same = SamePackage(runs, lang);
+    bool same = browser || SamePackage(runs, lang);
     var html = "<section class='" + lang + "'><div class='caption'><span>"
         + (same ? "同版本复测 · " + Escape(version) : "版本对照 · " + Escape(version) + " → " + Escape(RunVersion(last, lang)))
         + "</span><span>纵轴 ±" + Display(range * 100.0) + "% · 虚线为首次读数</span></div>";
@@ -83,10 +84,11 @@ string HistoryPanel(JsonValue data, string lang) {
         var metrics = row.Get(lang);
         var name = row.Get("case").AsString();
         html += "<article" + AreaTag(row) + "><header><h2>" + CaseTitle(row) + "</h2><code>" + Escape(name) + "</code></header>"
-            + TrendCell(metrics.Get("cpu_ns_per_op"), "CPU · ns/op", range)
+            + TrendCell(metrics.Get("cpu_ns_per_op"), browser ? "主线程 CPU · ns/op" : "CPU · ns/op", range)
             + TrendCell(metrics.Get("wall_ns_per_op"), "墙钟 · ns/op", range)
-            + TrendCell(metrics.Get("peak_mib"), "峰值内存 · MiB", range) + "</article>";
+            + TrendCell(metrics.Get("peak_mib"), browser ? "采样峰值 RSS · MiB" : "峰值内存 · MiB", range) + "</article>";
     }
+    if (browser) return html + "</section>";
     html += "<details class='runs'><summary>查看运行顺序、版本与归档 ID</summary><ol>";
     for (int i = 0; i < runs.Length(); i++) {
         var run = runs.At(i);
@@ -146,8 +148,11 @@ string HistoryHtml(JsonValue data) { return RenderRuns(data, false); }
 
 string RenderRuns(JsonValue data, bool stability) {
     var html = HistoryHead();
-    var runs = data.Get("runs");
-    html += "<span>Linux x64 · " + runs.Length().ToString() + " 次运行</span></div>";
+    bool browser = data.ContainsKey("browser");
+    var runs = browser ? JsonValue.OfNull() : data.Get("runs");
+    var first = browser ? data.Get("summary") : runs.At(0);
+    var count = browser ? first.Get("rounds").AsLong().ToString() : runs.Length().ToString();
+    html += "<span>" + (browser ? "Browser Wasm · " + Escape(data.Get("browser").AsString()) : "Linux x64") + " · " + count + " 次运行</span></div>";
     html += """
 <h1>历史趋势</h1>
 <p>显示最新读数与相对首次的变化。正值表示消耗增加，负值表示消耗减少。单轮波动需复测，不能据此判定回归。</p>
@@ -164,6 +169,6 @@ string RenderRuns(JsonValue data, bool stability) {
     }
     html += nav + "</nav>" + AreaFilters(data.Get("comparisons"));
     foreach (var lang in variants) html += HistoryPanel(data, lang);
-    return html + "<footer>" + Escape(runs.At(0).Get("cpu_model").AsString())
-        + " · 横轴按运行顺序等距排列。CPU 不满 10 刻度时不估算，缺失点不连线。各项可展开查看逐次读数。</footer></main></body></html>";
+    return html + "<footer>" + Escape(first.Get("cpu_model").AsString())
+        + (browser ? " · 每轮计时和渲染进程 RSS 独立采样。" : " · CPU 不满 10 刻度时不估算，缺失点不连线。") + "横轴按运行顺序等距排列。各项可展开查看逐次读数。</footer></main></body></html>";
 }

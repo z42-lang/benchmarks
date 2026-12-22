@@ -102,7 +102,7 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
     var links = "";
     if (aggregate) {
         links = "<p>提交 <code>" + Escape(index.Get("commit").AsString()) + "</code> · "
-            + (browser ? "<a href='summary.json'>原始数据</a>" : "<a href='history.html'>Z42 版本趋势</a> · <a href='stability.html'>运行稳定性</a>") + "</p>";
+            + (wallOnly ? "<a href='summary.json'>原始数据</a>" : "<a href='history.html'>Z42 版本趋势</a> · <a href='stability.html'>运行稳定性</a> · <a href='summary.json'>原始数据</a>") + "</p>";
     }
     html = html.Replace("{{repository}}", RepositoryLink())
         .Replace("{{interp-input}}", split ? "<input id='ci' type='radio' name='base'>" : "")

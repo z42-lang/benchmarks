@@ -104,28 +104,28 @@ jobs:
       - name: Prepare platform dependencies
         run: z42 run artifacts/build/bench/bench.zpkg -- prepare-ci "${{ matrix.target }}"
 
+      - name: Restore published platform history
+        if: github.repository == 'z42-lang/benchmarks' && vars.BENCHMARK_PAGES != 'false'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          base="https://z42-lang.github.io/benchmarks/platforms/$TARGET"
+          curl -fsSL --retry 3 "$base/summary.json?run=$GITHUB_RUN_ID" -o previous.json
+          jq -e --arg target "$TARGET" '.target == $target' previous.json
+          # Only pre-history browser reports lack both the host and the timestamp.
+          if [[ $TARGET == browser-wasm ]] && jq -e 'has("history_format") == false and has("started_ms") == false and has("cpu_model") == false' previous.json; then
+            exit 0
+          fi
+          curl -fsSL --retry 3 "$base/history.json?run=$GITHUB_RUN_ID" -o "artifacts/previous-$TARGET.json"
+          mv previous.json "artifacts/previous-summary-$TARGET.json"
+
       - name: Verify and measure embedded browser runtimes in isolation
         if: matrix.target == 'browser-wasm'
         run: |
           CHROME_BIN=$(command -v google-chrome)
           export CHROME_BIN
           z42 run artifacts/build/bench/bench.zpkg -- browser
-
-      - name: Restore published Z42 medians
-        if: matrix.target == 'linux-x64' && github.repository == 'z42-lang/benchmarks' && vars.BENCHMARK_PAGES != 'false'
-        run: |
-          set -euo pipefail
-          base=https://z42-lang.github.io/benchmarks
-          curl -fsSL --retry 3 "$base/summary.json?run=$GITHUB_RUN_ID" -o previous.json
-          # Only the last pre-migration deployment may use the checked-in seed.
-          if [[ $(jq -er .commit previous.json) == $(jq -er '.entries[-1].commit' src/assets/history/linux-x64.json) ]] && ! jq -e .history_format previous.json; then
-            exit 0
-          fi
-          curl -fsSL --retry 3 "$base/history.json?run=$GITHUB_RUN_ID" -o artifacts/previous-linux-x64.json
-          jq -e --slurpfile summary previous.json '
-            .entries[-1].commit == $summary[0].commit and
-            .entries[-1].z42_sha256 == $summary[0].z42_sha256
-          ' artifacts/previous-linux-x64.json
 
       - name: Rotate all execution modes and write the job summary
         if: matrix.target == 'linux-x64'

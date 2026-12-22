@@ -49,6 +49,10 @@ JsonValue Trend(JsonValue runs, int slot, string lang, string key, bool same) {
         var row = runs.At(i).Get("cases").At(slot).Get("metrics").Get(lang);
         values.Add(row.Get(key));
     }
+    return SampleTrend(values, same);
+}
+
+JsonValue SampleTrend(JsonValue values, bool same) {
     var series = JsonValue.OfObject();
     series.Set("values", values);
     var first = values.At(0);

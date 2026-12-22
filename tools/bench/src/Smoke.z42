@@ -154,6 +154,13 @@ string RunSmoke(string selected, string candidate, int rotation) {
     return run;
 }
 
+string HostCpuModel() {
+    foreach (var line in File.ReadAllText("/proc/cpuinfo").Split("\n")) {
+        if (line.StartsWith("model name")) return line.Split(":")[1].Trim();
+    }
+    return "";
+}
+
 // A local label, independent of host names and hardware serial numbers.
 // Keep this marker on the runner when exporting individual runs.
 void RecordEnvironment(JsonValue plan) {
@@ -161,13 +168,7 @@ void RecordEnvironment(JsonValue plan) {
     if (!File.Exists(marker)) File.WriteAllTextAtomic(marker, Guid.NewGuid().ToString());
     var label = File.ReadAllText(marker).Trim();
     Require(label.Length > 0, "empty runner ID");
-    var cpu = "";
-    foreach (var line in File.ReadAllText("/proc/cpuinfo").Split("\n")) {
-        if (line.StartsWith("model name")) {
-            cpu = line.Split(":")[1].Trim();
-            break;
-        }
-    }
+    var cpu = HostCpuModel();
     var affinity = "";
     foreach (var line in File.ReadAllText("/proc/self/status").Split("\n")) {
         if (line.StartsWith("Cpus_allowed_list:")) affinity = line.Split(":")[1].Trim();
