@@ -1,6 +1,8 @@
 name: Check benchmark schedule
 
 on:
+  # A separate timer can run this check without bypassing the window guard.
+  workflow_dispatch:
   schedule:
     - cron: '8,23,38,53 * * * *'
 
