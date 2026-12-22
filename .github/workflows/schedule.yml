@@ -21,7 +21,7 @@ jobs:
     permissions:
       actions: write
     steps:
-      - name: Fill the current three-hour UTC window
+      - name: Check for a new nightly in this three-hour UTC window
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -45,5 +45,32 @@ jobs:
             echo "$reason" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          # Compare against deployed results, not the last attempted run.
+          # Read both digests from one release snapshot without downloading the SDK.
+          gh api repos/z42-lang/z42/releases/tags/nightly > "$RUNNER_TEMP/nightly.json"
+          base=https://z42-lang.github.io/benchmarks/platforms
+          changed=()
+          for target in linux-x64 browser-wasm; do
+            case "$target" in
+              linux-x64) asset=z42-sdk-nightly-linux-x64.tar.gz ;;
+              browser-wasm) asset=z42-runtime-nightly-browser-wasm.tar.gz ;;
+            esac
+            latest=$(jq -er --arg asset "$asset" '
+              [.assets[] | select(.name == $asset) | .digest] |
+              select(length == 1) | .[0] | capture("^sha256:(?<sha>[0-9a-f]{64})$").sha
+            ' "$RUNNER_TEMP/nightly.json")
+            published=$(curl -fsSL --retry 3 --max-time 30 "$base/$target/summary.json?run=$GITHUB_RUN_ID" |
+              jq -er --arg target "$target" '
+                select(.target == $target) | .z42_sha256 | select(test("^[0-9a-f]{64}$"))
+              ')
+            if [[ "$latest" != "$published" ]]; then
+              changed+=("$target")
+            fi
+          done
+          if (( ${#changed[@]} == 0 )); then
+            echo "Nightly unchanged on both platforms; skipping benchmarks" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "New nightly for ${changed[*]}" >> "$GITHUB_STEP_SUMMARY"
           gh workflow run benchmarks.yml --repo "$GITHUB_REPOSITORY" --ref main
           echo "Requested main benchmarks" >> "$GITHUB_STEP_SUMMARY"
