@@ -121,7 +121,9 @@ main 每次推送、定时或手动运行成功后自动发布 [最新报告](ht
 - 调度检查仅用 Actions 写权限在 main 触发 `Benchmarks`（显示为 `workflow_dispatch`），不签出代码。主分支已有排队或运行中的测试、本时段已有成功测试，或本时段已尝试两次时跳过。推送和手动运行同样计入，仍可随时手动触发。
 - 调度前对比同一份 nightly 发布清单和两个平台已发布的 `summary.json`。Linux SDK 和 Browser Wasm 运行时的 SHA-256 均未变化时跳过，不占用重试次数。任一包变化才触发双平台测试。读取失败或摘要无效时检查失败，等待后续检查重试。
 
-如果整个时段都没有收到 GitHub 定时事件，可在 Actions 选择 **Check benchmark schedule → Run workflow → main**，也可在独立定时器上执行以下命令。两种入口共用同一套去重和暂停规则。直接运行 `Benchmarks` 会强制重测。
+**手动复测**：在 **Check benchmark schedule** 的运行记录里选择 **Re-run jobs** 重跑 `check`，或在 **Run workflow → main** 勾选「强制复测当前 main」。两种方式都会跳过时段和版本去重，触发一次新的 `Benchmarks`，在当前 main 上使用最新 nightly 重测两个平台。暂停发布时调度检查仍停用。也可以直接运行 **Benchmarks → Run workflow → main**。
+
+默认不勾选强制复测，供独立定时器补做调度检查。以下命令仍遵守时段和版本去重规则，手动强制复测时追加 `-f force=true`。
 
 ```sh
 gh workflow run schedule.yml --repo z42-lang/benchmarks --ref main
