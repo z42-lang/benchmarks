@@ -3,6 +3,11 @@ name: Check benchmark schedule
 on:
   # A separate timer can run this check without bypassing the window guard.
   workflow_dispatch:
+    inputs:
+      force:
+        description: '强制复测当前 main（忽略版本和时段去重）'
+        type: boolean
+        default: false
   schedule:
     - cron: '8,23,38,53 * * * *'
 
@@ -24,8 +29,22 @@ jobs:
       - name: Check for a new nightly in this three-hour UTC window
         env:
           GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
         run: |
           set -euo pipefail
+          request_benchmarks() {
+            gh workflow run benchmarks.yml --repo "$GITHUB_REPOSITORY" --ref main
+            echo "Requested main benchmarks" >> "$GITHUB_STEP_SUMMARY"
+          }
+
+          # Re-runs keep the original event, including schedule. Dispatch a new
+          # benchmark on current main so both platforms collect fresh samples.
+          if [[ "$GITHUB_RUN_ATTEMPT" -gt 1 || "$FORCE" == true ]]; then
+            echo "Forced remeasurement (attempt $GITHUB_RUN_ATTEMPT, force=$FORCE)" >> "$GITHUB_STEP_SUMMARY"
+            request_benchmarks
+            exit 0
+          fi
+
           now=$(date -u +%s)
           start=$(date -u -d "@$((now / 10800 * 10800))" +%FT%TZ)
           echo "Checking main benchmarks since $start" >> "$GITHUB_STEP_SUMMARY"
@@ -72,5 +91,4 @@ jobs:
             exit 0
           fi
           echo "New nightly for ${changed[*]}" >> "$GITHUB_STEP_SUMMARY"
-          gh workflow run benchmarks.yml --repo "$GITHUB_REPOSITORY" --ref main
-          echo "Requested main benchmarks" >> "$GITHUB_STEP_SUMMARY"
+          request_benchmarks
