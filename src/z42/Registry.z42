@@ -27,6 +27,9 @@ Workload Prepare(string id, JsonValue input) {
     if (id == "stdlib.hashset_contains") return new HashSetContainsCase(input);
     if (id == "stdlib.hashset_contains_large") return new HashSetContainsCase(input);
     if (id == "algorithm.linear_search") return new LinearSearchCase(input);
+    if (id == "basic.object_create") return new ObjectCreateCase(input);
+    if (id == "algorithm.histogram") return new HistogramCase(input);
+    if (id == "stdlib.string_search") return new StringSearchCase(input);
     if (id == "json.field_read") return new JsonFieldReadCase(input);
     if (id == "json.stringify") return new JsonStringifyCase(input);
     if (id == "json.parse") return new JsonParseCase(input);

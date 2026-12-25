@@ -17,7 +17,7 @@ sealed class FieldSumCase : IWorkload
         for (int i = 0; i < raw.Length; i++) values[i] = new NumberBox(raw[i]);
     }
 
-    static int FieldSum(NumberBox[] values)
+    internal static int FieldSum(NumberBox[] values)
     {
         int total = 0;
         for (int i = 0; i < values.Length; i++)
