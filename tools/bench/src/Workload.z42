@@ -10,6 +10,18 @@ JsonValue Workload(JsonValue spec, int size) {
     var generator = spec.Get("generator").AsString();
     if (generator == "json_records") return JsonRecords(size);
     var data = JsonValue.OfArray();
+    if (generator == "ascii_logs") {
+        for (int i = 0; i < size; i++) {
+            var request = "request=" + i.ToString() + " method=GET path=/api/orders ";
+            var detail = "upstream=inventory elapsed=123ms";
+            var line = request + detail;
+            if (i % 4 == 0) line = "ERROR " + line;
+            if (i % 4 == 1) line = request + "ERROR " + detail;
+            if (i % 4 == 2) line += " ERROR";
+            data.Add(JsonValue.OfString(line));
+        }
+        return data;
+    }
     if (generator == "queries") {
         // Fixed sorted table with duplicates. Queries include both outer boundaries.
         var sorted = JsonValue.OfArray();

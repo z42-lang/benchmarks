@@ -1,0 +1,13 @@
+{
+  "id": "stdlib.string_search", "version": 1, "track": "library",
+  "title": "日志关键词首次定位", "generator": "ascii_logs", "oracle": "error_offsets",
+  "references": ["language/strings.md", "stdlib/core.String.md"],
+  "unit": "line",
+  "setup": "准备 ASCII 日志行和等长结果数组。关键词出现在开头、中间、结尾或不存在。ASCII 保证三种语言的下标单位一致。",
+  "kernel": "每行调用一次标准库的区分大小写的字面子串搜索，写入 ERROR 首次出现的零基下标，未找到写入 -1。返回全部下标。",
+  "vectors": [
+    {"input": [], "expected": []},
+    {"input": ["", "ERR", "error", "ERROX", "ERROR"], "expected": [-1, -1, -1, -1, 0]},
+    {"input": ["ERROR ERROR", "xERROR", "aaERRORbbERROR", "EERROR", "no match"], "expected": [0, 1, 2, 1, -1]}
+  ]
+}

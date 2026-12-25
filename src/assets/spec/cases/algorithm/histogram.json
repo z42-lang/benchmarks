@@ -1,0 +1,14 @@
+{
+  "id": "algorithm.histogram", "version": 1, "track": "matched",
+  "title": "低四位直方图计数", "generator": "integers", "oracle": "histogram",
+  "references": ["language/arrays.md", "language/control-flow.md"],
+  "unit": "element",
+  "setup": "准备 int32 数组和 16 个可复用的计数桶。",
+  "kernel": "每轮先逐项清零所有桶，再按输入顺序用低四位作为下标更新计数，返回全部 16 个桶。",
+  "vectors": [
+    {"input": [], "expected": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
+    {"dataset": "integers/v1/mixed.json", "expected": [1,0,0,0,2,0,0,0,0,0,0,0,0,0,0,1]},
+    {"input": [-2147483648, -16, 0, 16, 2147483647], "expected": [4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1]},
+    {"input": [-2, -1, 1, 2, 3, 17], "expected": [0,2,1,1,0,0,0,0,0,0,0,0,0,0,1,1]}
+  ]
+}

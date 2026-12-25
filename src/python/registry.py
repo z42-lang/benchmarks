@@ -1,5 +1,6 @@
 from cases.algorithm.binary_search import BinarySearchCase
 from cases.algorithm.gcd_sum import GcdSumCase
+from cases.algorithm.histogram import HistogramCase
 from cases.algorithm.insertion_sort import InsertionSortCase
 from cases.algorithm.linear_search import LinearSearchCase
 from cases.algorithm.max_subarray import MaxSubarrayCase
@@ -9,6 +10,7 @@ from cases.json.parse import JsonParseCase
 from cases.basic.double_square_sum import DoubleSquareSumCase
 from cases.basic.field_sum import FieldSumCase
 from cases.basic.int_sum import IntSumCase
+from cases.basic.object_create import ObjectCreateCase
 from cases.basic.odd_count import OddCountCase
 from cases.basic.positive_sum import PositiveSumCase
 from cases.basic.prefix_sum import PrefixSumCase
@@ -20,6 +22,7 @@ from cases.language.virtual_call import VirtualCallCase
 from cases.stdlib.dictionary_lookup import DictionaryLookupCase
 from cases.stdlib.hashset_contains import HashSetContainsCase
 from cases.stdlib.list_append import ListAppendCase
+from cases.stdlib.string_search import StringSearchCase
 
 CASES = {
     "basic.int_sum": IntSumCase,
@@ -44,6 +47,9 @@ CASES = {
     "stdlib.hashset_contains": HashSetContainsCase,
     "stdlib.hashset_contains_large": HashSetContainsCase,
     "algorithm.linear_search": LinearSearchCase,
+    "basic.object_create": ObjectCreateCase,
+    "algorithm.histogram": HistogramCase,
+    "stdlib.string_search": StringSearchCase,
     "json.field_read": JsonFieldReadCase,
     "json.stringify": JsonStringifyCase,
     "json.parse": JsonParseCase,

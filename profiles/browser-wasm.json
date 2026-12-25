@@ -3,6 +3,7 @@
   "iteration_divisor": 32,
   "divisors": {
     "algorithm.binary_search": 8,
+    "algorithm.histogram": 24,
     "json.parse": 16,
     "json.stringify": 16,
     "stdlib.dictionary_lookup": 16,

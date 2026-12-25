@@ -1,0 +1,29 @@
+namespace Candidate;
+using Std.Json;
+
+int ObjectCreate(int[] values, NumberBox[] buffer) {
+    for (int i = 0; i < values.Length; i++) buffer[i] = new NumberBox(values[i]);
+    return FieldSum(buffer);
+}
+
+public class ObjectCreateCase : Workload {
+    private int[] values;
+    private NumberBox[] boxes;
+
+    public ObjectCreateCase(JsonValue input) {
+        values = Integers(input);
+        boxes = new NumberBox[values.Length];
+    }
+
+    public override int Size() { return values.Length; }
+
+    public override long RunBatch(int count) {
+        var data = values;
+        var buffer = boxes;
+        long checksum = 0;
+        for (int i = 0; i < count; i++) {
+            checksum += ObjectCreate(data, buffer);
+        }
+        return checksum;
+    }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "basic.object_create", "version": 1, "track": "matched",
+  "title": "批量创建对象并读取字段", "generator": "integers", "oracle": "sum",
+  "references": ["language/classes.md", "stdlib/core.Object.md", "language/arrays.md"],
+  "unit": "object",
+  "setup": "准备 int32 输入和等长的可复用引用数组。前缀和在 int32 范围内。",
+  "kernel": "每轮逐项新建单字段对象并写入引用数组，全部写完后再遍历对象求字段和。与 basic.field_sum 使用同一读取逻辑，增加构造和引用替换成本，包含运行时自动回收。",
+  "vectors": [
+    {"input": [], "expected": 0},
+    {"dataset": "integers/v1/mixed.json", "expected": 7},
+    {"input": [9, 9, -3], "expected": 15},
+    {"input": [-2147483648, 2147483647], "expected": -1}
+  ]
+}
