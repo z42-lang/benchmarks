@@ -82,7 +82,7 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
 }
 @media print{body{background:white}article{break-inside:avoid}main{padding:0}summary{display:none}}
 </style></head><body><main>
-<header><div class="brand"><b>z42</b>Benchmarks · {{repository}}</div><div class="meta">{{platform}} · {{rounds}}</div></header>
+<header><div class="brand"><b>z42</b>Benchmarks <span style="display:inline-block">· <!--platform-nav-->{{repository}}</span></div><div class="meta">{{platform}} · {{rounds}}</div></header>
 <h1>跨语言性能对比</h1>
 <p class="versions"><b>运行版本</b>　{{versions}}</p>
 {{links}}
