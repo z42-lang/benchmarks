@@ -152,7 +152,7 @@ string RenderRuns(JsonValue data, bool stability) {
     var runs = browser ? JsonValue.OfNull() : data.Get("runs");
     var first = browser ? data.Get("summary") : runs.At(0);
     var count = browser ? first.Get("rounds").AsLong().ToString() : runs.Length().ToString();
-    html += "<span>" + (browser ? "Browser Wasm · " + Escape(data.Get("browser").AsString()) : "Linux x64") + " · " + count + " 次运行</span></div>";
+    html += "<span>" + (browser ? "Browser wasm · " + Escape(data.Get("browser").AsString()) : "Linux x64") + " · " + count + " 次运行</span></div>";
     html += """
 <h1>历史趋势</h1>
 <p>显示最新读数与相对首次的变化。正值表示消耗增加，负值表示消耗减少。单轮波动需复测，不能据此判定回归。</p>

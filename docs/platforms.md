@@ -1,10 +1,10 @@
 # 多平台报告与发布
 
-[平台首页](https://z42-lang.github.io/benchmarks/)汇总同一 Git 提交的 Linux x64 和 Browser WebAssembly 报告。CI 在独立的 GitHub 托管运行器上并行测试两个平台，全部校验通过才部署一次。任一平台失败都保留上次发布。各平台分别比较，不合并样本或计算跨平台排名。
+[平台首页](https://z42-lang.github.io/benchmarks/)汇总同一 Git 提交的 Linux x64 和 Browser wasm 报告。CI 在独立的 GitHub 托管运行器上并行测试两个平台，全部校验通过才部署一次。任一平台失败都保留上次发布。各平台分别比较，不合并样本或计算跨平台排名。
 
 ## 平台与产物
 
-[目标注册表](../profiles/targets.json)记录稳定 ID、运行方式、计量口径和报告类型。每个目标的文件位于 `platforms/<id>/`。站点根目录的 `index.html` 和 `platforms.json` 是平台索引，原 Linux 报告直链继续有效。
+[目标注册表](../profiles/targets.json)记录稳定 ID、运行方式、计量口径和报告类型。每个目标的文件位于 `<id>/`。旧的 `platforms/<id>/*.html` 链接会自动跳转。程序读取数据时请使用已发布的 `platforms.json` 中各目标的 `path`。站点根目录的 `index.html` 和 `platforms.json` 是平台索引，原 Linux 报告直链继续有效。
 
 | 目标 | 运行时 | 指标与产物 |
 |---|---|---|
@@ -16,7 +16,7 @@
 ## CI 并行与发布
 
 1. `snapshot` 查询一次 nightly，校验 Linux SDK 和 Wasm 归档，构建 Release 版 Z42 控制器并检查用例。归档与控制器一起保存在本次工作流的临时产物中。
-2. `measure` 矩阵分别运行 Linux x64 和 Browser Wasm。每个任务只准备本平台依赖。同一平台的语言轮换、计时和内存测量保持串行，各自恢复对应平台的历史。一个平台失败时允许另一个完成，方便排查。
+2. `measure` 矩阵分别运行 Linux x64 和 Browser wasm。每个任务只准备本平台依赖。同一平台的语言轮换、计时和内存测量保持串行，各自恢复对应平台的历史。一个平台失败时允许另一个完成，方便排查。
 3. `benchmark` 等待两个任务成功，从本次运行下载指定 SHA 和平台的报告。Z42 校验仓库提交、nightly 提交、对应归档摘要及报告结构，统一生成站点。中间产物保留 2 天，完整报告保留 30 天。
 4. `publish` 在部署前复核主分支最新提交。不同主分支工作流之间仍串行，避免并发更新历史记录。
 
@@ -44,7 +44,7 @@ z42 run tools/bench --release --no-build -- site commit browser-wasm
 - [浏览器宿主](../tools/bench/platforms/browser/)通过 Playwright 加载各语言适配器。Z42 使用官方 Release Wasm 和 Release 字节码。由于部分 Wasm 客户端时钟无法测得真实耗时，宿主在同步起止标记处读取 performance.now，包含两次标记间的少量调用开销。.NET 11 使用 Release 发布与 Stopwatch，未启用 AOT。Pyodide 加载共享 Python 注册表及用例，在嵌入的非调试 CPython 内使用 perf_counter_ns。
 - [Bundle](../tools/bench/src/Bundle.z42)按报告类型校验和发布文件。[Site](../tools/bench/src/Site.z42)核对 HEAD、平台和轮次，生成首页与返回链接。只接受本项目可信任务生成的报告。
 
-### Browser Wasm 执行模式
+### Browser wasm 执行模式
 
 | 报告名称 | JSON 键 | 执行方式 |
 |---|---|---|

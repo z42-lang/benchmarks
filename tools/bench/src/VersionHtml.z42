@@ -117,7 +117,7 @@ string NightlyHtml(JsonValue archive) {
     bool browser = latest.ContainsKey("browser");
     var html = HistoryHead().Replace("历史趋势", "Z42 版本趋势")
         + "<span><a href='report.html'>当前对比</a> · <a href='stability.html'>运行稳定性</a> · <a href='history.json'>历史 JSON</a></span></div>"
-        + "<h1>Z42 版本趋势</h1><p>" + Escape(archive.Get("target").AsString()) + " · " + entries.Length().ToString()
+        + "<h1>Z42 版本趋势</h1><p>" + (browser ? "Browser wasm" : Escape(archive.Get("target").AsString())) + " · " + entries.Length().ToString()
         + " 个 SDK · 同次测试的 Z42 中位数 ÷ 基准中位数，虚线为 1×，越低越好。各图独立从零起算。<br>"
         + "悬停预览，点击或按方向键选中版本。缺基准时请看绝对值。缺测、基准版本变化或绝对值跨 CPU 型号时断线。不同主机仍需复测。</p>"
         + TrendControls(metrics, browser) + AreaFilters(cases);

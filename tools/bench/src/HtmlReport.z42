@@ -108,7 +108,7 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
         .Replace("{{interp-input}}", split ? "<input id='ci' type='radio' name='base'>" : "")
         .Replace("{{interp-option}}", split ? "<label for='ci'>C# 解释</label>" : "")
         .Replace("{{cs-label}}", split ? "C# 默认" : "C#")
-        .Replace("{{platform}}", browser ? "Browser WebAssembly" : "Linux x64")
+        .Replace("{{platform}}", browser ? "Browser wasm" : "Linux x64")
         .Replace("{{rounds}}", aggregate ? rounds + "轮中位数" : "单轮冒烟测试")
         .Replace("{{time-inputs}}", wallOnly ? "" : "<input id='cpu' type='radio' name='time' checked><input id='wall' type='radio' name='time'>")
         .Replace("{{time-options}}", wallOnly ? "<b>墙钟时间</b>" : "<label for='cpu'>" + (browser ? "主线程 CPU" : "CPU 时间") + "</label><label for='wall'>墙钟时间</label>")
