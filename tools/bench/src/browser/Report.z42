@@ -156,5 +156,5 @@ void CheckBrowserContract() {
     Require(html.Contains("A &amp; B") && html.Contains("vs-python selected'>1</span>") && !html.Contains("z42 JIT") && html.Contains("C# 解释") && html.Contains("C# 默认") && html.Contains("Jiterpreter") && html.Contains("vs-csharp-interp selected") && html.Contains("三段预热"), "browser HTML");
     Require(html.Contains("用例概览") && html.Contains("#case-basic.test") && html.Contains("采样峰值 RSS") && html.Contains("主线程 CPU"), "browser details");
     Require(html.Contains("for=\"cs\"") && !html.Contains("CPU 刻度") && !html.Contains("峰值字节") && html.Contains("history.html") && html.Contains("stability.html"), "browser metrics");
-    Require(PlatformNav(html, "../../index.html").Contains("../../index.html"), "browser navigation");
+    Require(html.Contains("Browser wasm") && PlatformNav(html, "../index.html").Contains("../index.html"), "browser navigation");
 }

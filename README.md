@@ -1,8 +1,8 @@
 # z42 Benchmarks
 
-在 Linux x64 和 Browser Wasm 上对比 Z42、C# 和 Python。两端均报告 CPU、墙钟时间和内存。浏览器测量渲染主线程 CPU 和渲染进程采样峰值 RSS，Linux 还包括 Z42 JIT。
+在 Linux x64 和 Browser wasm 上对比 Z42、C# 和 Python。两端均报告 CPU、墙钟时间和内存。浏览器测量渲染主线程 CPU 和渲染进程采样峰值 RSS，Linux 还包括 Z42 JIT。
 
-**[平台首页](https://z42-lang.github.io/benchmarks/)** · [Browser Wasm](https://z42-lang.github.io/benchmarks/platforms/browser-wasm/report.html) · **[Linux x64](https://z42-lang.github.io/benchmarks/report.html)** · [Z42 版本趋势](https://z42-lang.github.io/benchmarks/history.html) · [运行稳定性](https://z42-lang.github.io/benchmarks/stability.html) · [CI 记录](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml)
+**[平台首页](https://z42-lang.github.io/benchmarks/)** · [Browser wasm](https://z42-lang.github.io/benchmarks/browser-wasm/report.html) · **[Linux x64](https://z42-lang.github.io/benchmarks/report.html)** · [Z42 版本趋势](https://z42-lang.github.io/benchmarks/history.html) · [运行稳定性](https://z42-lang.github.io/benchmarks/stability.html) · [CI 记录](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml)
 
 报告默认以 Python 为 1，数值越小越好。可切换对比基准，按领域筛选并展开原始读数。浏览器区分 C# 解释和 C# 默认（Jiterpreter）两种模式。两个平台均可查看运行稳定性，在版本趋势图中点击查看各版原值和倍数。跨主机比较仍需复测。
 

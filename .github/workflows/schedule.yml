@@ -67,7 +67,8 @@ jobs:
           # Compare against deployed results, not the last attempted run.
           # Read both digests from one release snapshot without downloading the SDK.
           gh api repos/z42-lang/z42/releases/tags/nightly > "$RUNNER_TEMP/nightly.json"
-          base=https://z42-lang.github.io/benchmarks/platforms
+          site=https://z42-lang.github.io/benchmarks
+          curl -fsSL --retry 3 --max-time 30 "$site/platforms.json?run=$GITHUB_RUN_ID" > "$RUNNER_TEMP/platforms.json"
           changed=()
           for target in linux-x64 browser-wasm; do
             case "$target" in
@@ -78,7 +79,9 @@ jobs:
               [.assets[] | select(.name == $asset) | .digest] |
               select(length == 1) | .[0] | capture("^sha256:(?<sha>[0-9a-f]{64})$").sha
             ' "$RUNNER_TEMP/nightly.json")
-            published=$(curl -fsSL --retry 3 --max-time 30 "$base/$target/summary.json?run=$GITHUB_RUN_ID" |
+            path=$(jq -er --arg id "$target" '.targets[] | select(.id == $id) | .path' "$RUNNER_TEMP/platforms.json")
+            [[ "$path" == "$target/" || "$path" == "platforms/$target/" ]]
+            published=$(curl -fsSL --retry 3 --max-time 30 "$site/${path}summary.json?run=$GITHUB_RUN_ID" |
               jq -er --arg target "$target" '
                 select(.target == $target) | .z42_sha256 | select(test("^[0-9a-f]{64}$"))
               ')

@@ -41,9 +41,19 @@ void ValidateBundle(JsonValue target, JsonValue data, string src, string revisio
 }
 
 void PublishBundle(JsonValue target, string src, string dest, string root) {
+    // Keep existing bookmarks working without duplicating the full reports.
+    var path = target.Get("path").AsString();
+    var legacy = root + "platforms/" + path;
+    Directory.Create(legacy);
     foreach (var name in BundleFiles(target)) {
         var text = File.ReadAllText(src + name);
-        File.WriteAllTextAtomic(dest + name, name.EndsWith(".html") ? PlatformNav(text, "../../index.html") : text);
+        if (name.EndsWith(".html")) {
+            var url = "../../" + path + name;
+            File.WriteAllTextAtomic(legacy + name, "<!doctype html><html lang='zh-CN'><meta charset='utf-8'>"
+                + "<meta http-equiv='refresh' content='0;url=" + url + "'><title>报告已迁移</title>"
+                + "<a href='" + url + "'>前往新地址</a></html>");
+        }
+        File.WriteAllTextAtomic(dest + name, name.EndsWith(".html") ? PlatformNav(text, "../index.html") : text);
         if (target.Get("id").AsString() == "linux-x64") {
             File.WriteAllTextAtomic(root + name, name.EndsWith(".html") ? PlatformNav(text, "index.html") : text);
         }

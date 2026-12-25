@@ -110,7 +110,11 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
-          base="https://z42-lang.github.io/benchmarks/platforms/$TARGET"
+          site=https://z42-lang.github.io/benchmarks
+          path=$(curl -fsSL --retry 3 "$site/platforms.json?run=$GITHUB_RUN_ID" |
+            jq -er --arg id "$TARGET" '.targets[] | select(.id == $id) | .path')
+          [[ "$path" == "$TARGET/" || "$path" == "platforms/$TARGET/" ]]
+          base="$site/${path%/}"
           curl -fsSL --retry 3 "$base/summary.json?run=$GITHUB_RUN_ID" -o previous.json
           jq -e --arg target "$TARGET" '.target == $target' previous.json
           # Only pre-history browser reports lack both the host and the timestamp.

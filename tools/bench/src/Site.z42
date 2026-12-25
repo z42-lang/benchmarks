@@ -19,7 +19,7 @@ string SiteHome(string revision, JsonValue targets) {
 <title>z42 Benchmarks · 平台报告</title>
 <style>
 body{background:#f3f6fa;color:#162842;font:16px/1.6 system-ui,sans-serif;margin:0}
-main{width:min(90%,940px);margin:8vh auto}h1{font-size:clamp(30px,5vw,48px);margin:.2em 0}
+main{width:min(90%,940px);margin:clamp(16px,2vh,24px) auto 32px}h1{font-size:clamp(30px,5vw,48px);margin:.2em 0}
 b,a{color:#09675c}code{overflow-wrap:anywhere}p,small{color:#496077}
 article{background:white;border:1px solid #d9e2eb;border-left:5px solid #118173;border-radius:12px;padding:1.4em;margin:1.5em 0}
 h2{margin:0}a{display:inline-block;margin:4px 16px 4px 0;text-underline-offset:4px}
@@ -81,7 +81,7 @@ void BuildSite(string[] args) {
             Require(data.Get("rounds").AsLong() == variants.Length && metrics.Count() == variants.Length, "incomplete rotation");
             foreach (var variant in variants) Require(metrics.ContainsKey(variant), "missing " + variant);
         }
-        var dir = "platforms/" + id + "/";
+        var dir = id + "/";
         entry.Set("path", JsonValue.OfString(dir));
         entry.Set("rounds", data.Get("rounds"));
         entry.Set("cases", JsonValue.OfLong(data.Get("cases").Length()));

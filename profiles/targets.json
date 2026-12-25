@@ -12,7 +12,7 @@
   },
   {
     "id": "browser-wasm",
-    "label": "Browser WebAssembly",
+    "label": "Browser wasm",
     "platform": "Chromium wasm32",
     "os": "browser",
     "arch": "wasm32",
