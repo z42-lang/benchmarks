@@ -48,8 +48,9 @@ main>input:focus-visible+label{outline:3px solid #d89414}
 main>label{display:inline-block;padding:6px 12px;margin:3px}
 article{display:block;padding:16px}
 header{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:0}
-.plot{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr)) minmax(320px,36%);margin-top:8px}
-.graph{grid-area:1/1/2/-2;position:relative}.graph small{position:absolute;top:-6px;left:0;color:#516580}
+.plot{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr)) minmax(320px,36%);margin-top:24px}
+.graph{grid-area:1/1/2/-2}
+.reading small{position:absolute;left:0;bottom:100%;color:#11695e;font-size:14px;font-weight:700}
 .graph svg{height:100%;min-height:138px;color:#08766b}
 .graph path{vector-effect:non-scaling-stroke}
 .pick{grid-row:1;appearance:none;position:relative;width:100%;height:100%;margin:0;opacity:1;cursor:pointer;background:transparent;border:0}

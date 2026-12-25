@@ -106,5 +106,6 @@ void BuildSite(string[] args) {
 }
 
 string PlatformNav(string html, string path) {
-    return html.Replace("<main>", "<main><a href='" + path + "'>← 平台首页</a>");
+    return html.Replace("<!--platform-nav-->", "<a href='" + path
+        + "' style='color:#09675c;font-size:13px;text-underline-offset:3px'>← 平台首页</a> · ");
 }

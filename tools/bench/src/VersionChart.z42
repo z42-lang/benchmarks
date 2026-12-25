@@ -49,8 +49,12 @@ string VersionChart(JsonValue entries, JsonValue rows, string mode, string key, 
         svg += "<path d='M" + xy + "h0' stroke='currentColor' stroke-width='7' stroke-linecap='round'/>";
         previous = xy;
     }
-    var unit = basis == "raw" ? (key == "peak_mib" ? " MiB" : " ns/op") : "×";
-    return svg + "</svg><small>" + Escape(Display(scale)) + unit + "</small></div>";
+    return svg + "</svg></div>";
+}
+
+// Both labels belong to the same reading so hover and selection stay in sync.
+string ChartLabel(string text) {
+    return "<small aria-hidden='true'>" + text + "</small>";
 }
 
 string ReadingText(JsonValue value) {
@@ -63,10 +67,14 @@ string VersionReading(JsonValue entries, JsonValue rows, int i, string mode, str
     var text = ReadingText(value);
     var info = "";
     if (basis != "raw") {
-        if (metrics.IsNull() || !metrics.ContainsKey(basis)) return "缺少基准";
+        if (metrics.IsNull() || !metrics.ContainsKey(basis)) return ChartLabel("缺少基准") + "缺少基准";
         var reference = metrics.Get(basis);
         var number = reference.Get(key);
-        if (!number.IsNull() && number.AsDouble() == 0.0) return "基准为 0，使用原值";
+        if (!number.IsNull() && number.AsDouble() == 0.0) {
+            var raw = ChartValue(metrics, mode, key, "raw");
+            var label = raw.IsNull() ? "缺测" : ReadingText(raw) + (key == "peak_mib" ? " MiB" : " ns/op") + "（原值）";
+            return ChartLabel(label) + "基准为 0，使用原值";
+        }
         if (!value.IsNull()) text += "×";
         info = "<br>" + Escape(reference.Get("version").AsString()) + " · " + ReadingText(number)
             + (number.IsNull() ? "" : (key == "peak_mib" ? " MiB" : " ns/op"));
@@ -80,5 +88,5 @@ string VersionReading(JsonValue entries, JsonValue rows, int i, string mode, str
         }
     }
     if (basis == "raw" && !value.IsNull()) text += key == "peak_mib" ? " MiB" : " ns/op";
-    return "<strong>" + text + "</strong>　较上版 " + delta + info;
+    return ChartLabel(text) + "<strong>" + text + "</strong>　较上版 " + delta + info;
 }

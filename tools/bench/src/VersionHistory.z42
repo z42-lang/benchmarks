@@ -137,6 +137,7 @@ void CheckVersionHistory() {
     var single = MergeNightlies(JsonValue.OfNull(), report);
     var html = NightlyHtml(single);
     Require(html.Contains("1 个 SDK") && html.Contains("z42-jit") && html.Contains("id=python") && html.Contains("class=pick") && html.Contains("88f5baa"), "single nightly");
+    Require(html.Contains(ChartLabel("1×") + "<strong>1×</strong>"), "chart uses selected ratio");
     var history = MergeNightlies(seed, report);
     var legacy = history.Get("entries").At(0).Get("cases").At(0).Get("metrics");
     Require(ChartValue(legacy, "z42-interp", "peak_mib", "python").IsNull(), "no invented baseline");

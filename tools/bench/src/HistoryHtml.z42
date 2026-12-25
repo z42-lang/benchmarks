@@ -139,7 +139,7 @@ summary{cursor:pointer}
 footer{line-height:1.8}
 @media(max-width:920px){article{grid-template-columns:repeat(3,1fr)}header{grid-column:1/-1;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}header,.cell{padding:0 14px}header+.cell{border:none}}
 @media(max-width:620px){main{padding:16px 12px}article{display:block}.cell{border:none;border-top:1px solid #e4ebf4;margin:8px 0;padding-top:10px}.top{font-size:12px}h1{font-size:25px}}
-</style></head><body><main><div class="top"><div><strong><b>z42</b>Benchmarks</strong> · {{repository}}</div>
+</style></head><body><main><div class="top"><div><strong><b>z42</b>Benchmarks</strong> <span style="display:inline-block">· <!--platform-nav-->{{repository}}</span></div>
 """;
     return html.Replace("{{repository}}", RepositoryLink());
 }
