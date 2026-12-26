@@ -1,0 +1,39 @@
+namespace Candidate;
+using Std.Json;
+
+void Gather(int[] values, int[] order, int[] output) {
+    for (int i = 0; i < values.Length; i++) output[i] = values[order[i]];
+}
+
+public class GatherCase : Workload {
+    private int[] values;
+    private int[] order;
+    private int[] output;
+
+    public GatherCase(JsonValue input) {
+        values = Integers(input.Get("values"));
+        order = Integers(input.Get("order"));
+        output = new int[values.Length];
+    }
+
+    public override int Size() { return values.Length; }
+
+    public override long RunBatch(int count) {
+        var data = values;
+        var indices = order;
+        var buffer = output;
+        int size = buffer.Length;
+        long checksum = 0;
+        for (int i = 0; i < count; i++) {
+            Gather(data, indices, buffer);
+            if (size > 0) checksum += buffer[i % size];
+        }
+        return checksum;
+    }
+
+    public override void WriteOutput(JsonValue result) {
+        var answer = JsonValue.OfArray();
+        for (int i = 0; i < output.Length; i++) answer.Add(JsonValue.OfLong(output[i]));
+        result.Set("output", answer);
+    }
+}

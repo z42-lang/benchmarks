@@ -119,6 +119,7 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
     html += AreaFilters(cases) + CaseOverview(cases) + "<div class='grid'>";
     for (int i = 0; i < cases.Length(); i++) html += CaseCard(cases.At(i), rounds);
     html += "</div><footer>时间按逻辑操作归一化。";
+    if (index.ContainsKey("hosts")) html += "同一用例的所有配置在同一台机器上轮换，跨组用例可能使用不同机器。";
     if (wallOnly) html += "此版本只记录墙钟时间。";
     else if (browser) html += "CPU 仅含渲染主线程。独立内存轮每 5 ms 采样渲染进程 RSS，含运行时和共享页，可能漏掉短时峰值。展开查看各轮读数。";
     else html += "CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString()

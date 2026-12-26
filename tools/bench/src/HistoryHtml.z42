@@ -83,7 +83,9 @@ string HistoryPanel(JsonValue data, string lang) {
         var row = rows.At(i);
         var metrics = row.Get(lang);
         var name = row.Get("case").AsString();
-        html += "<article" + AreaTag(row) + "><header><h2>" + CaseTitle(row) + "</h2><code>" + Escape(name) + "</code></header>"
+        var item = first.Get("cases").At(i);
+        var cpu = item.ContainsKey("cpu_model") ? "<br><small>" + Escape(item.Get("cpu_model").AsString()) + "</small>" : "";
+        html += "<article" + AreaTag(row) + "><header><h2>" + CaseTitle(row) + "</h2><code>" + Escape(name) + "</code>" + cpu + "</header>"
             + TrendCell(metrics.Get("cpu_ns_per_op"), browser ? "主线程 CPU · ns/op" : "CPU · ns/op", range)
             + TrendCell(metrics.Get("wall_ns_per_op"), "墙钟 · ns/op", range)
             + TrendCell(metrics.Get("peak_mib"), browser ? "采样峰值 RSS · MiB" : "峰值内存 · MiB", range) + "</article>";
@@ -92,8 +94,14 @@ string HistoryPanel(JsonValue data, string lang) {
     html += "<details class='runs'><summary>查看运行顺序、版本与归档 ID</summary><ol>";
     for (int i = 0; i < runs.Length(); i++) {
         var run = runs.At(i);
-        html += "<li>" + Escape(RunVersion(run, lang)) + " · " + Escape(DateTime.FromUnixMs(run.Get("started_ms").AsLong()).ToIso8601())
-            + " · <code>" + Escape(run.Get("run").AsString()) + "</code></li>";
+        html += "<li>" + Escape(RunVersion(run, lang));
+        int count = run.ContainsKey("hosts") ? run.Get("hosts").Length() : 1;
+        for (int j = 0; j < count; j++) {
+            var host = run.ContainsKey("hosts") ? run.Get("hosts").At(j) : run;
+            html += "<br>" + Escape(DateTime.FromUnixMs(host.Get("started_ms").AsLong()).ToIso8601())
+                + " · " + Escape(host.Get("cpu_model").AsString()) + " · <code>" + Escape(host.Get("run").AsString()) + "</code>";
+        }
+        html += "</li>";
     }
     return html + "</ol></details></section>";
 }

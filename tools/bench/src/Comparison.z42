@@ -140,6 +140,7 @@ string CaseCard(JsonValue item, string rounds) {
     long ops = item.ContainsKey("ops") ? item.Get("ops").AsLong() : item.Get("elements").AsLong() * item.Get("iterations").AsLong();
     var html = "<article id='case-" + Escape(name) + "'" + AreaTag(item) + "><header><h2>" + CaseTitle(item) + "</h2><small>" + group + "</small></header>"
         + "<code>" + Escape(name) + "</code>";
+    if (item.ContainsKey("cpu_model")) html += " · <small>" + Escape(item.Get("cpu_model").AsString()) + "</small>";
     if (item.ContainsKey("python_baseline")) {
         var source = Escape(item.Get("python_baseline").AsString());
         html += "<small>Python 复用 <a href='#case-" + source + "'>" + source + "</a> 同轮读数</small>";
@@ -190,6 +191,7 @@ string MarkdownReport(JsonValue index) {
     for (int i = 0; i < cases.Length(); i++) {
         var item = cases.At(i);
         text += "## " + Escape(item.Get("case").AsString()) + " · " + Escape(item.Get("track").AsString())
+            + (item.ContainsKey("cpu_model") ? " · " + Escape(item.Get("cpu_model").AsString()) : "")
             + "\n\n每轮工作量（" + Escape(item.Get("unit").AsString()) + "）为 " + item.Get("ops").AsLong().ToString()
             + "。" + (item.ContainsKey("python_baseline") ? "Python 复用 `" + Escape(item.Get("python_baseline").AsString()) + "` 同轮读数。" : "")
             + "\n\n| 配置与版本 | 墙钟 ns | CPU 刻度 | CPU ns（估算） | 峰值 RSS 字节 |\n|---|---:|---:|---:|---:|\n";

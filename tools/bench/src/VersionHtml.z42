@@ -8,7 +8,7 @@ string[] HistoryModes(JsonValue metrics) {
 }
 
 // A case may move within a profile. Never plot a changed workload as the same series.
-JsonValue FindMetrics(JsonValue entry, JsonValue current) {
+JsonValue FindChartRow(JsonValue entry, JsonValue current) {
     var cases = entry.Get("cases");
     for (int i = 0; i < cases.Length(); i++) {
         var row = cases.At(i);
@@ -16,7 +16,7 @@ JsonValue FindMetrics(JsonValue entry, JsonValue current) {
         foreach (var key in ["version", "track", "unit", "input_sha256", "elements", "iterations", "warmup"]) {
             if (JsonValue.Stringify(row.Get(key)) != JsonValue.Stringify(current.Get(key))) return JsonValue.OfNull();
         }
-        return row.Get("metrics");
+        return row;
     }
     return JsonValue.OfNull();
 }
@@ -80,7 +80,7 @@ string TrendCard(JsonValue entries, JsonValue row, string mode, bool browser) {
     for (int i = 0; i < entries.Length(); i++) {
         var point = entries.At(i);
         if (browser && (!point.ContainsKey("measurement") || point.Get("measurement").AsString() != latest.Get("measurement").AsString())) rows.Add(JsonValue.OfNull());
-        else rows.Add(FindMetrics(point, row));
+        else rows.Add(FindChartRow(point, row));
     }
     var name = Escape(row.Get("case").AsString());
     var html = "<article" + AreaTag(row) + "><header><h2>" + CaseTitle(row) + "</h2><code>" + name + "</code></header>"
@@ -95,10 +95,10 @@ string TrendCard(JsonValue entries, JsonValue row, string mode, bool browser) {
         var version = VersionDate(point) + " · " + Escape(Z42Build(point));
         var panel = "<input type=radio class=pick name='" + mode + "-" + name + "' style='grid-column:" + (i + 1).ToString()
             + "' aria-label='" + name + " " + version + "'" + (i == entries.Length() - 1 ? " checked>" : ">")
-            + "<div class=reading>" + version + "<br>" + Escape(point.Get("cpu_model").AsString())
+            + "<div class=reading>" + version + "<br>" + Escape(ChartCpu(entries, rows, i))
             + (browser ? " · Chromium " + Escape(point.Get("browser").AsString()) : "");
         foreach (var key in TrendKeys()) {
-            panel += "<div class='metricOption " + key + "'>原值 " + ReadingText(ChartValue(rows.At(i), mode, key, "raw"))
+            panel += "<div class='metricOption " + key + "'>原值 " + ReadingText(ChartValue(ChartMetrics(rows.At(i)), mode, key, "raw"))
                 + (key == "peak_mib" ? " MiB" : " ns/op");
             foreach (var basis in TrendBases(browser)) {
                 panel += "<div class='basisOption " + basis + "'>" + VersionReading(entries, rows, i, mode, key, basis) + "</div>";

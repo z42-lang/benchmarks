@@ -1,0 +1,41 @@
+namespace Candidate;
+using Std.Json;
+
+void SlidingSum(int[] values, int[] output) {
+    int total = 0;
+    for (int i = 0; i < values.Length; i++) {
+        if (i >= 8) total -= values[i - 8];
+        total += values[i];
+        output[i] = total;
+    }
+}
+
+public class SlidingSumCase : Workload {
+    private int[] values;
+    private int[] output;
+
+    public SlidingSumCase(JsonValue input) {
+        values = Integers(input);
+        output = new int[values.Length];
+    }
+
+    public override int Size() { return values.Length; }
+
+    public override long RunBatch(int count) {
+        var data = values;
+        var buffer = output;
+        int size = buffer.Length;
+        long checksum = 0;
+        for (int i = 0; i < count; i++) {
+            SlidingSum(data, buffer);
+            if (size > 0) checksum += buffer[i % size];
+        }
+        return checksum;
+    }
+
+    public override void WriteOutput(JsonValue result) {
+        var answer = JsonValue.OfArray();
+        for (int i = 0; i < output.Length; i++) answer.Add(JsonValue.OfLong(output[i]));
+        result.Set("output", answer);
+    }
+}

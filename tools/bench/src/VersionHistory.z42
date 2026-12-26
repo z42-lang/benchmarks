@@ -24,6 +24,7 @@ JsonValue NightlyPoint(JsonValue report) {
         var item = cases.At(i);
         var row = JsonValue.OfObject();
         if (item.ContainsKey("title")) row.Set("title", item.Get("title"));
+        if (item.ContainsKey("cpu_model")) row.Set("cpu_model", item.Get("cpu_model"));
         foreach (var key in ["case", "version", "track", "unit", "input_sha256", "elements", "iterations", "warmup"]) {
             Require(item.ContainsKey(key), "missing workload field " + key);
             row.Set(key, item.Get(key));
@@ -158,7 +159,11 @@ void CheckVersionHistory() {
     var next = MergeNightlies(history, report);
     Require(next.Get("entries").Length() == 3 && !NightlyHtml(next).Contains("id=z42-jit"), "interpreter only");
     Require(NightlyHtml(next).Contains(" L500 ") && NightlyHtml(next).Contains("缺测"), "same CPU trend and missing sample");
-    Require(ChartValue(FindMetrics(report, row), "z42-jit", "peak_mib", "raw").IsNull(), "missing mode");
+    Require(ChartValue(ChartMetrics(FindChartRow(report, row)), "z42-jit", "peak_mib", "raw").IsNull(), "missing mode");
+    var chartRows = JsonValue.Parse("""[{"cpu_model":"cpu-a"},{"cpu_model":"cpu-b"}]""");
+    Require(!ConnectVersions(next.Get("entries"), chartRows, 1, "raw"), "different case CPUs");
+    chartRows.At(1).Set("cpu_model", chartRows.At(0).Get("cpu_model"));
+    Require(ConnectVersions(history.Get("entries"), chartRows, 1, "raw"), "same case CPU across hosts");
     row.Set("warmup", JsonValue.OfLong(99));
-    Require(FindMetrics(seed.Get("entries").At(1), row).IsNull(), "different workload");
+    Require(FindChartRow(seed.Get("entries").At(1), row).IsNull(), "different workload");
 }

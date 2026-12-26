@@ -78,6 +78,21 @@ void CheckPythonBaselines() {
         }
         SharePythonMetrics(cases);
         CheckPythonMetrics(cases);
+        // Simulate independently scheduled machines and reassemble in catalog order.
+        var parts = JsonValue.OfArray();
+        for (int s = 0; s < ShardCount(); s++) {
+            var part = JsonValue.Parse("""{"platform":"test","measurement":"test","format":2,"z42_sha256":"test","ticks_per_second":100,"dotnet_sdk":"test","packages":{},"run":"test","started_ms":1}""");
+            var selected = ShardCases(cases, s);
+            BindPythonCases(selected);
+            part.Set("cases", selected);
+            part.Set("cpu_model", JsonValue.OfString("cpu-" + s.ToString()));
+            parts.Add(part);
+        }
+        var merged = MergeCases(parts, cases, false).Get("cases");
+        for (int i = 0; i < merged.Length(); i++) {
+            var row = merged.At(i);
+            Require(row.Get("cpu_model").AsString() == "cpu-" + row.Get("shard").AsLong().ToString(), "case host mismatch");
+        }
     }
     var single = JsonValue.Parse("""[{"case":"stdlib.list_index","python_case":"basic.int_sum"}]""");
     BindPythonCases(single);

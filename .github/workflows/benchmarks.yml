@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       revision: ${{ steps.release.outputs.revision }}
+      shards: ${{ steps.controller.outputs.shards }}
       sdk: ${{ steps.release.outputs.sdk }}
       wasm: ${{ steps.release.outputs.wasm }}
     steps:
@@ -50,6 +51,7 @@ jobs:
           echo "Z42 nightly $revision · SHA-256 $digest" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify both nightly archives and build the Release controller
+        id: controller
         env:
           SDK: ${{ steps.release.outputs.sdk }}
           WASM: ${{ steps.release.outputs.wasm }}
@@ -67,6 +69,8 @@ jobs:
           export PATH="$GITHUB_WORKSPACE/artifacts/toolchains/$SDK:$PATH"
           z42 build tools/bench --release --output-dir artifacts/build/bench
           z42 run artifacts/build/bench/bench.zpkg -- check
+          shards=$(z42 run artifacts/build/bench/bench.zpkg -- shards)
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -84,11 +88,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: linux-x64
-            bundle: commit
-          - target: browser-wasm
-            bundle: browser-wasm
+        target: [linux-x64, browser-wasm]
+        shard: ${{ fromJSON(needs.snapshot.outputs.shards) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
@@ -104,41 +105,18 @@ jobs:
       - name: Prepare platform dependencies
         run: z42 run artifacts/build/bench/bench.zpkg -- prepare-ci "${{ matrix.target }}"
 
-      - name: Restore published platform history
-        if: github.repository == 'z42-lang/benchmarks' && vars.BENCHMARK_PAGES != 'false'
-        env:
-          TARGET: ${{ matrix.target }}
+      - name: Verify and measure complete cases in isolation
         run: |
-          set -euo pipefail
-          site=https://z42-lang.github.io/benchmarks
-          path=$(curl -fsSL --retry 3 "$site/platforms.json?run=$GITHUB_RUN_ID" |
-            jq -er --arg id "$TARGET" '.targets[] | select(.id == $id) | .path')
-          [[ "$path" == "$TARGET/" || "$path" == "platforms/$TARGET/" ]]
-          base="$site/${path%/}"
-          curl -fsSL --retry 3 "$base/summary.json?run=$GITHUB_RUN_ID" -o previous.json
-          jq -e --arg target "$TARGET" '.target == $target' previous.json
-          # Only pre-history browser reports lack both the host and the timestamp.
-          if [[ $TARGET == browser-wasm ]] && jq -e 'has("history_format") == false and has("started_ms") == false and has("cpu_model") == false' previous.json; then
-            exit 0
+          if [[ "${{ matrix.target }}" == browser-wasm ]]; then
+            CHROME_BIN=$(command -v google-chrome)
+            export CHROME_BIN
           fi
-          curl -fsSL --retry 3 "$base/history.json?run=$GITHUB_RUN_ID" -o "artifacts/previous-$TARGET.json"
-          mv previous.json "artifacts/previous-summary-$TARGET.json"
-
-      - name: Verify and measure embedded browser runtimes in isolation
-        if: matrix.target == 'browser-wasm'
-        run: |
-          CHROME_BIN=$(command -v google-chrome)
-          export CHROME_BIN
-          z42 run artifacts/build/bench/bench.zpkg -- browser
-
-      - name: Rotate all execution modes and write the job summary
-        if: matrix.target == 'linux-x64'
-        run: z42 run artifacts/build/bench/bench.zpkg -- ci
+          z42 run artifacts/build/bench/bench.zpkg -- measure "${{ matrix.target }}" "${{ matrix.shard }}"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: benchmarks-${{ github.sha }}-${{ matrix.target }}
-          path: artifacts/${{ matrix.bundle }}/
+          name: samples-${{ github.sha }}-${{ matrix.target }}-${{ matrix.shard }}
+          path: artifacts/shards/${{ matrix.target }}-${{ matrix.shard }}.json
           if-no-files-found: error
           retention-days: 2
           overwrite: true
@@ -160,15 +138,35 @@ jobs:
       - uses: ./.github/actions/restore-nightly
       - uses: actions/download-artifact@v8
         with:
-          name: benchmarks-${{ github.sha }}-linux-x64
-          path: artifacts/commit
-      - uses: actions/download-artifact@v8
-        with:
-          name: benchmarks-${{ github.sha }}-browser-wasm
-          path: artifacts/browser-wasm
+          pattern: samples-${{ github.sha }}-*
+          path: artifacts/shards
+          merge-multiple: true
 
-      - name: Build the platform catalog and check both reports
-        run: z42 run artifacts/build/bench/bench.zpkg -- site commit browser-wasm
+      - name: Restore published platform history
+        if: github.repository == 'z42-lang/benchmarks' && vars.BENCHMARK_PAGES != 'false'
+        run: |
+          set -euo pipefail
+          site=https://z42-lang.github.io/benchmarks
+          for TARGET in linux-x64 browser-wasm; do
+            path=$(curl -fsSL --retry 3 "$site/platforms.json?run=$GITHUB_RUN_ID" |
+              jq -er --arg id "$TARGET" '.targets[] | select(.id == $id) | .path')
+            [[ "$path" == "$TARGET/" || "$path" == "platforms/$TARGET/" ]]
+            base="$site/${path%/}"
+            curl -fsSL --retry 3 "$base/summary.json?run=$GITHUB_RUN_ID" -o previous.json
+            jq -e --arg target "$TARGET" '.target == $target' previous.json
+            # Only pre-history browser reports lack both the host and the timestamp.
+            if [[ $TARGET == browser-wasm ]] && jq -e 'has("history_format") == false and has("started_ms") == false and has("cpu_model") == false' previous.json; then
+              continue
+            fi
+            curl -fsSL --retry 3 "$base/history.json?run=$GITHUB_RUN_ID" -o "artifacts/previous-$TARGET.json"
+            mv previous.json "artifacts/previous-summary-$TARGET.json"
+          done
+
+      - name: Validate all shards and build both reports
+        run: |
+          z42 run artifacts/build/bench/bench.zpkg -- combine linux-x64
+          z42 run artifacts/build/bench/bench.zpkg -- combine browser-wasm
+          z42 run artifacts/build/bench/bench.zpkg -- site commit browser-wasm
 
       - name: Archive the validated report
         id: report

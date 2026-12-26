@@ -27,7 +27,8 @@
 
 | generator | 输入 | 可用的 oracle |
 |---|---|---|
-| `integers` | 有正负数的整数数组 | `sum`、`positive_sum`、`prefix_sum`、`identity`、`sorted`、`odd_count`、`max_subarray`、`square_sum`、`gcd_sum`、`histogram` |
+| `integers` | 有正负数的整数数组 | `sum`、`positive_sum`、`prefix_sum`、`identity`、`sorted`、`odd_count`、`max_subarray`、`square_sum`、`gcd_sum`、`histogram`、`sliding_sum` |
+| `gather_ordered`、`gather_shuffled` | 相同的 32768 项整数和顺序或固定种子洗牌的索引排列 | `gather` |
 | `ascii_logs` | ASCII 日志行，关键词分别位于开头、中间、结尾或缺失 | `error_offsets` |
 | `wide_pairs` | 约 ±15 亿的相邻整数，每对和为 1 | `sum` |
 | `sparse_positive` | 约 3% 正数，其余为负数 | `positive_sum` |
@@ -41,6 +42,7 @@
 
 | 新用例 | 对照用例 | 观察重点 |
 |---|---|---|
+| `basic.gather_shuffled` | `basic.gather_ordered` | 三种语言分别共用相同的读取和写出循环，仅索引顺序改变。计时前准备映射和缓冲区，验算时逆转排列并逐项核对。 |
 | `basic.object_create` | `basic.field_sum` | 前者计时内逐个构造对象并替换缓冲区内的引用，随后复用同一字段读取逻辑。批次大小不同，按对象比较。 |
 | `basic.int_sum_wide` | `basic.int_sum` | 避开小整数缓存范围，前缀和保持在 int32 范围内。 |
 | `basic.positive_sum_sparse` | `basic.positive_sum` | 观察正数比例较低的固定分布，输入值域也有变化。 |
@@ -52,11 +54,14 @@
 
 - `basic.square_sum` 与 `stdlib.dictionary_lookup` 使用同一整数序列和平方和答案。后者在计时前建表，所有查询命中。两个用例的批次长度不同，比较时使用每元素耗时。
 - `language.interface_call` 与 `language.virtual_call` 使用相同的标签序列和批次长度。Z42、C# 分别通过接口和基类引用调用，Python 两项复用同一个动态调用实现。
+- `algorithm.sliding_sum` 每步移除过期值并加入当前值，写出最近至多 8 项的和。校验器逐个窗口重新计算。
 - `algorithm.histogram` 每轮清零 16 个桶，按低四位更新计数。校验器按有符号余数归一化，逐桶核对结果。
 - `stdlib.string_search` 用各语言标准库定位首个 `ERROR`，按行计量。校验器逐位置比较子串并核对全部下标。
 - `algorithm.gcd_sum` 对每个元素与 60 求最大公约数。计时使用欧几里得算法，验算枚举公约数，零元素贡献 60。
 
 ### 防止重复测量
+
+需要同机对照时，可在清单用 `paired_with` 指定前序用例。两项仍各自测量，详见[CI 分组](../docs/platforms.md#ci-并行与发布)。
 
 新增用例前检查输入、容器类型、热循环和操作单位。相同答案可以来自不同算法。若某一对照语言执行的代码和准备过程相同，应共享该语言的测量。
 
