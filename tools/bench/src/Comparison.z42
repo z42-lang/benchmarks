@@ -174,12 +174,19 @@ string CaseCard(JsonValue item, string rounds) {
     return html + "</table></div><code>输入 SHA-256 · " + Escape(item.Get("input_sha256").AsString()) + "</code></details><a class=back href='#overview'>返回概览 ↑</a></article>";
 }
 
+string LinuxPeakNote(JsonValue index) {
+    if (index.ContainsKey("measurement") && index.Get("measurement").AsString() == "linux-process-v2") {
+        return "计时结束后读取同一进程的 VmHWM";
+    }
+    return "峰值取独立内存轮的 VmHWM";
+}
+
 string MarkdownReport(JsonValue index) {
     var cases = index.Get("cases");
     bool aggregate = index.ContainsKey("commit");
     var text = MarkdownOverview(index)
         + (aggregate ? "提交 `" + index.Get("commit").AsString() + "` 的" + index.Get("rounds").AsLong().ToString() + "轮中位数。比值为两种语言各自中位数之比。任一轮 CPU 精度不足时不换算。共享主机数据仅供复测。\n\n" : "单次采样仅验证流程，不用于排名。") + "CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString()
-        + " 个刻度，低于 10 个刻度时不换算耗时。峰值取独立内存轮的 VmHWM。\n\n";
+        + " 个刻度，低于 10 个刻度时不换算耗时。" + LinuxPeakNote(index) + "。\n\n";
     for (int i = 0; i < cases.Length(); i++) {
         var item = cases.At(i);
         text += "## " + Escape(item.Get("case").AsString()) + " · " + Escape(item.Get("track").AsString())

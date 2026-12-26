@@ -7,6 +7,7 @@ using Std.Collections;
 // Format 1 contains a single scalar case at the root. Format 2 stores a
 // separate input and sample stream per case and archives verification answers.
 JsonValue CaseSummary(JsonValue plan, JsonValue config, string root, bool legacy) {
+    bool combined = plan.Get("format").AsLong() == 4;
     var name = config.Get("case").AsString();
     CheckRelativePath(name);
     Require(!name.Contains("/"), "invalid case ID");
@@ -33,7 +34,8 @@ JsonValue CaseSummary(JsonValue plan, JsonValue config, string root, bool legacy
         rows.Set(key, row);
     }
     bool shared = config.ContainsKey("python_baseline");
-    Require(rows.Count() == Variants(plan).Length * (count + 2) - (shared ? 2 : 0), name + " unexpected sample count");
+    int measured = combined ? 1 : 2;
+    Require(rows.Count() == Variants(plan).Length * (count + measured) - (shared ? measured : 0), name + " unexpected sample count");
     var unit = legacy ? "element" : config.Get("unit").AsString();
     var track = legacy ? "matched" : config.Get("track").AsString();
     var item = JsonValue.OfObject();
@@ -63,6 +65,7 @@ JsonValue CaseSummary(JsonValue plan, JsonValue config, string root, bool legacy
             continue;
         }
         foreach (var phase in ["timing", "memory"]) {
+            if (combined && phase == "memory") continue;
             var key = language + "-" + phase;
             Require(rows.ContainsKey(key), "missing " + prefix + key);
             Require(Matches(rows.Get(key), config.Get("expected"), size, loops, warmup), "invalid " + prefix + key);
@@ -70,7 +73,8 @@ JsonValue CaseSummary(JsonValue plan, JsonValue config, string root, bool legacy
         var timing = rows.Get(language + "-timing");
         long ticks = timing.Get("cpu_ticks").AsLong();
         long wall = timing.Get("wall_ns").AsLong();
-        long peak = rows.Get(language + "-memory").Get("peak_rss_bytes").AsLong();
+        var memory = combined ? timing : rows.Get(language + "-memory");
+        long peak = memory.Get("peak_rss_bytes").AsLong();
         Require(ticks >= 0 && wall > 0 && peak > 0, "invalid metrics");
         double cpu = (double)ticks * 1000000000.0 / hz;
         var metric = JsonValue.OfObject();
@@ -95,8 +99,9 @@ JsonValue VerifiedSummary(string run) {
     var dir = "artifacts/" + run + "/";
     var plan = JsonValue.Parse(File.ReadAllText(dir + "manifest.json"));
     long format = plan.Get("format").AsLong();
-    Require((format == 1 || format == 2 || format == 3) && plan.Get("run").AsString() == run, "unexpected smoke manifest");
-    Require((format == 3) == plan.ContainsKey("z42_jit"), "unexpected VM mode metadata");
+    Require((format >= 1 && format <= 4) && plan.Get("run").AsString() == run, "unexpected smoke manifest");
+    Require((format >= 3) == plan.ContainsKey("z42_jit"), "unexpected VM mode metadata");
+    if (format == 4) Require(plan.Get("measurement").AsString() == "linux-process-v2", "unexpected Linux measurement");
     var summary = JsonValue.OfArray();
     if (format == 1) {
         summary.Add(CaseSummary(plan, plan, dir, true));
@@ -113,7 +118,7 @@ JsonValue VerifiedSummary(string run) {
     }
     SharePythonMetrics(summary);
     var index = JsonValue.OfObject();
-    index.Set("format", JsonValue.OfLong(format == 3 ? 2 : 1));
+    index.Set("format", JsonValue.OfLong(format >= 3 ? 2 : 1));
     index.Set("run", plan.Get("run"));
     if (plan.ContainsKey("z42_sha256")) index.Set("z42_sha256", plan.Get("z42_sha256"));
     index.Set("platform", plan.Get("platform"));

@@ -60,8 +60,8 @@ void Sample(JsonValue paths, string language, string dir, string file, string ph
     Require(correct, id + " wrong answer or operation count");
     if (phase == "timing") {
         Require(result.Get("wall_ns").AsLong() > 0 && result.Get("cpu_ticks").AsLong() >= 0, id + " invalid timer");
+        Require(result.Get("peak_rss_bytes").AsLong() > 0, id + " missing VmHWM");
     }
-    if (phase == "memory") Require(result.Get("peak_rss_bytes").AsLong() > 0, id + " missing VmHWM");
 }
 
 void PrepareCase(JsonValue config, string root) {
@@ -116,13 +116,15 @@ string RunSmoke(string selected, string candidate, int rotation) {
     plan.Set("run", JsonValue.OfString(run));
     plan.Set("platform", JsonValue.OfString(platform.Stdout.Trim()));
     Require(plan.ContainsKey("z42_jit"), "missing JIT capability");
-    plan.Set("format", JsonValue.OfLong(3));
+    plan.Set("format", JsonValue.OfLong(4));
     var languages = Variants(plan);
     for (int i = 0; i < cases.Length(); i++) PrepareCase(cases.At(i), dir);
     BindPythonCases(cases);
     File.WriteAllText(dir + "manifest.json", JsonValue.StringifyPretty(plan));
     // All correctness vectors must pass before any measurement starts.
-    foreach (var stage in ["verify", "timing", "memory"]) {
+    // Linux runners already read the kernel high-water mark after stopping
+    // both clocks. A second identical process would discard its timing data.
+    foreach (var stage in ["verify", "timing"]) {
         for (int i = 0; i < cases.Length(); i++) {
             var config = cases.At(i);
             var name = config.Get("case").AsString();
@@ -181,5 +183,5 @@ void RecordEnvironment(JsonValue plan) {
     plan.Set("affinity", JsonValue.OfString(affinity));
     plan.Set("kernel", JsonValue.OfString(kernel.Stdout.Trim()));
     plan.Set("started_ms", JsonValue.OfLong(Environment.GetCurrentTimeMs()));
-    plan.Set("measurement", JsonValue.OfString("linux-process-v1"));
+    plan.Set("measurement", JsonValue.OfString("linux-process-v2"));
 }

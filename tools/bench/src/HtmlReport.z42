@@ -121,7 +121,7 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
     if (wallOnly) html += "此版本只记录墙钟时间。";
     else if (browser) html += "CPU 仅含渲染主线程。独立内存轮每 5 ms 采样渲染进程 RSS，含运行时和共享页，可能漏掉短时峰值。展开查看各轮读数。";
     else html += "CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString()
-        + " 刻度，任一轮低于 10 刻度时不换算。峰值为独立内存轮的进程 VmHWM，含运行时和输入。仅供复测，不用于排名。"
+        + " 刻度，任一轮低于 10 刻度时不换算。" + LinuxPeakNote(index) + "，含运行时和输入。仅供复测，不用于排名。"
         + (aggregate ? "" : "<br>运行 ID　" + Escape(index.Get("run").AsString()));
     if (split) html += "每项独立加载运行时。三段等长预热中，后两段任一不足 1 ms 标为过短，较慢一段超过较快一段 20% 标为波动。所有轮次均计入中位数。";
     return html + "</footer></main></body></html>";
