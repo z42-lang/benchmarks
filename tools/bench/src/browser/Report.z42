@@ -50,6 +50,10 @@ void CheckBrowserMetric(JsonValue metric, long ops) {
 }
 
 void CheckBrowserReport(JsonValue report) {
+    CheckBrowserSamples(report, PlatformPlan("browser-wasm").Get("cases"));
+}
+
+void CheckBrowserSamples(JsonValue report, JsonValue plan) {
     Require(report.Get("measurement").AsString() == "chromium-thread-rss-v3", "wrong browser measurement");
     CheckNightlyHash(report.Get("z42_sha256").AsString());
     foreach (var lang in ["csharp", "csharp-interp"]) {
@@ -57,7 +61,6 @@ void CheckBrowserReport(JsonValue report) {
     }
     Require(report.Get("versions").Get("csharp").AsString() == report.Get("versions").Get("csharp-interp").AsString(), "mixed Mono versions");
     var cases = report.Get("cases");
-    var plan = PlatformPlan("browser-wasm").Get("cases");
     Require(cases.Length() == plan.Length() && report.Get("rounds").AsLong() == BrowserModes().Length, "incomplete browser coverage");
     for (int i = 0; i < cases.Length(); i++) {
         var item = cases.At(i);

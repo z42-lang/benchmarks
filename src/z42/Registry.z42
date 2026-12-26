@@ -11,6 +11,9 @@ Workload Prepare(string id, JsonValue input) {
     if (id == "basic.positive_sum_sparse") return new PositiveSumCase(input);
     if (id == "basic.field_sum") return new FieldSumCase(input);
     if (id == "basic.prefix_sum") return new PrefixSumCase(input);
+    if (id == "algorithm.sliding_sum") return new SlidingSumCase(input);
+    if (id == "basic.gather_ordered") return new GatherCase(input);
+    if (id == "basic.gather_shuffled") return new GatherCase(input);
     if (id == "language.direct_call") return new DirectCallCase(input);
     if (id == "stdlib.list_index") return new ListIndexCase(input);
     if (id == "algorithm.insertion_sort") return new InsertionSortCase(input);

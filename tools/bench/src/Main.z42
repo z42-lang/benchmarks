@@ -22,8 +22,11 @@ void Main() {
     else if (args.Length == 2 && args[0] == "report") SmokeReport(args[1]);
     else if (args.Length >= 3 && args[0] == "history") History(args);
     else if ((args.Length == 1 || args.Length == 2) && args[0] == "prepare-ci") PrepareCI(args.Length == 2 ? args[1] : "linux-x64");
-    else if (args.Length == 1 && args[0] == "browser") BrowserBench();
-    else if (args.Length == 1 && args[0] == "ci") CommitReport();
+    else if (args.Length == 1 && args[0] == "browser") BrowserBench(-1);
+    else if (args.Length == 1 && args[0] == "ci") CommitReport(-1);
+    else if (args.Length == 1 && args[0] == "shards") ListShards();
+    else if (args.Length == 3 && args[0] == "measure") MeasureShard(args[1], Int32.Parse(args[2]));
+    else if (args.Length == 2 && args[0] == "combine") CombineShards(args[1]);
     else if (args.Length >= 2 && args[0] == "site") BuildSite(args);
-    else Require(false, "usage: check [--gaps] | cases | list | probe [id] | fetch <id> | smoke [case-id] | report <run-id> | prepare-ci [target] | ci | browser | site <bundle> ... | history <baseline> <later> ...");
+    else Require(false, "usage: check [--gaps] | cases | list | probe [id] | fetch <id> | smoke [case-id] | report <run-id> | prepare-ci [target] | ci | browser | shards | measure <target> <shard> | combine <target> | site <bundle> ... | history <baseline> <later> ...");
 }

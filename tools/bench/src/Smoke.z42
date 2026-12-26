@@ -84,10 +84,10 @@ void PrepareCase(JsonValue config, string root) {
 }
 
 void Smoke(string selected) {
-    RunSmoke(selected, "", 0);
+    RunSmoke(selected, "", 0, -1);
 }
 
-string RunSmoke(string selected, string candidate, int rotation) {
+string RunSmoke(string selected, string candidate, int rotation, int shard) {
     Check(false);
     var platform = new Process("uname").Arg("-sm").Run();
     platform.EnsureSuccess();
@@ -95,7 +95,7 @@ string RunSmoke(string selected, string candidate, int rotation) {
     var plan = PlatformPlan("linux-x64.smoke");
     if (candidate != "") plan.Set("z42", JsonValue.OfString(candidate));
     plan.Set("rotation", JsonValue.OfLong(rotation));
-    var all = plan.Get("cases");
+    var all = ShardCases(plan.Get("cases"), shard);
     var cases = JsonValue.OfArray();
     for (int i = 0; i < all.Length(); i++) {
         var name = all.At(i).Get("case").AsString();

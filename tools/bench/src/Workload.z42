@@ -2,6 +2,7 @@ namespace Bench;
 using Std.Json;
 
 int InputSize(JsonValue spec, JsonValue input) {
+    if (spec.Get("oracle").AsString() == "gather") return input.Get("order").Length();
     if (spec.Get("generator").AsString() == "json_records") return (int)input.Get("records").AsLong();
     return spec.Get("generator").AsString() == "queries" ? input.Get("q").Length() : input.Length();
 }
@@ -10,6 +11,30 @@ JsonValue Workload(JsonValue spec, int size) {
     var generator = spec.Get("generator").AsString();
     if (generator == "json_records") return JsonRecords(size);
     var data = JsonValue.OfArray();
+    if (generator == "gather_ordered" || generator == "gather_shuffled") {
+        var indices = new int[size];
+        for (int i = 0; i < size; i++) {
+            data.Add(JsonValue.OfLong(1000 + i));
+            indices[i] = i;
+        }
+        // Fisher-Yates with a fixed seed, shared by all candidates.
+        if (generator == "gather_shuffled") {
+            long state = 42;
+            for (int i = size - 1; i > 0; i--) {
+                state = state * 48271 % 2147483647;
+                int j = (int)(state % (i + 1));
+                int tmp = indices[i];
+                indices[i] = indices[j];
+                indices[j] = tmp;
+            }
+        }
+        var order = JsonValue.OfArray();
+        for (int i = 0; i < size; i++) order.Add(JsonValue.OfLong(indices[i]));
+        var input = JsonValue.OfObject();
+        input.Set("values", data);
+        input.Set("order", order);
+        return input;
+    }
     if (generator == "ascii_logs") {
         for (int i = 0; i < size; i++) {
             var request = "request=" + i.ToString() + " method=GET path=/api/orders ";

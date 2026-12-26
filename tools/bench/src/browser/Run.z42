@@ -2,12 +2,12 @@ namespace Bench;
 using Std.IO;
 using Std.Json;
 
-void BrowserBench() {
+void BrowserBench(int shard) {
     Check(false);
     var plan = PlatformPlan("browser-wasm");
     var digest = Environment.GetEnvironmentVariable("Z42_WASM_SHA256", "");
     BuildBrowser(plan, digest);
-    var cases = plan.Get("cases");
+    var cases = ShardCases(plan.Get("cases"), shard);
     var report = BrowserReport(cases, digest);
     var modes = BrowserModes();
     var verify = JsonValue.OfArray();
@@ -66,5 +66,9 @@ void BrowserBench() {
         }
     }
     SharePythonMetrics(cases);
-    SaveBrowser(report);
+    if (shard < 0) SaveBrowser(report);
+    else {
+        CheckBrowserSamples(report, ShardCases(PlatformPlan("browser-wasm").Get("cases"), shard));
+        SaveShard("browser-wasm", shard, report.Get("commit").AsString(), report);
+    }
 }

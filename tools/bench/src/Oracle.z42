@@ -30,6 +30,26 @@ JsonValue Oracle(JsonValue spec, JsonValue data) {
     var id = spec.Get("id").AsString();
     var rule = spec.Get("oracle").AsString();
     if (spec.Get("generator").AsString() == "json_records") return JsonOracle(rule, data);
+    if (rule == "gather") {
+        var values = data.Get("values");
+        var order = data.Get("order");
+        CheckInts(values, id);
+        CheckInts(order, id);
+        int n = values.Length();
+        Require(order.Length() == n, id + " permutation length");
+        // Invert the permutation, then scatter each source value once.
+        var positions = new int[n];
+        for (int i = 0; i < n; i++) {
+            int j = (int)order.At(i).AsLong();
+            Require(j >= 0 && j < n && positions[j] == 0, id + " invalid permutation");
+            positions[j] = i + 1;
+        }
+        var answer = new long[n];
+        for (int i = 0; i < n; i++) answer[positions[i] - 1] = values.At(i).AsLong();
+        var result = JsonValue.OfArray();
+        for (int i = 0; i < n; i++) result.Add(JsonValue.OfLong(answer[i]));
+        return result;
+    }
     if (rule == "error_offsets") {
         Require(data.IsArray(), id + " expected log lines");
         var offsets = JsonValue.OfArray();
@@ -65,6 +85,20 @@ JsonValue Oracle(JsonValue spec, JsonValue data) {
         return result;
     }
     CheckInts(data, id);
+    if (rule == "sliding_sum") {
+        var result = JsonValue.OfArray();
+        for (int i = 0; i < data.Length(); i++) {
+            long sum = 0;
+            for (int j = i - 7; j < i; j++) {
+                if (j >= 0) sum += data.At(j).AsLong();
+            }
+            Require(sum >= -2147483648 && sum <= 2147483647, id + " window removal overflow");
+            sum += data.At(i).AsLong();
+            Require(sum >= -2147483648 && sum <= 2147483647, id + " window sum overflow");
+            result.Add(JsonValue.OfLong(sum));
+        }
+        return result;
+    }
     if (rule == "histogram") {
         // Check masked indexes with normalized signed remainders.
         var counts = new int[16];

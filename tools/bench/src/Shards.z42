@@ -1,0 +1,146 @@
+namespace Bench;
+using Std.IO;
+using Std.Json;
+
+int ShardCount() { return 3; }
+
+void ListShards() {
+    var indices = JsonValue.OfArray();
+    for (int i = 0; i < ShardCount(); i++) indices.Add(JsonValue.OfLong(i));
+    Console.WriteLine(JsonValue.Stringify(indices));
+}
+
+// The unit of parallelism is a complete case, never a mode or a round.
+// Related experiments follow their earlier partner, including Python aliases.
+JsonValue ShardCases(JsonValue cases, int shard) {
+    if (shard == -1) return cases;
+    Require(shard >= 0 && shard < ShardCount(), "unknown shard");
+    var owners = JsonValue.OfObject();
+    var selected = JsonValue.OfArray();
+    for (int i = 0; i < cases.Length(); i++) {
+        var item = cases.At(i);
+        Require(!item.ContainsKey("paired_with") || !item.ContainsKey("python_case"), "ambiguous case partner");
+        int owner = i % ShardCount();
+        foreach (var key in ["paired_with", "python_case"]) {
+            if (!item.ContainsKey(key)) continue;
+            var source = item.Get(key).AsString();
+            Require(owners.ContainsKey(source), "missing earlier partner " + source);
+            owner = (int)owners.Get(source).AsLong();
+        }
+        owners.Set(item.Get("case").AsString(), JsonValue.OfLong(owner));
+        if (owner == shard) selected.Add(item);
+    }
+    Require(selected.Length() > 0, "empty shard");
+    return selected;
+}
+
+string ShardPath(string target, int shard) {
+    return "artifacts/shards/" + target + "-" + shard.ToString() + ".json";
+}
+
+void SaveShard(string target, int shard, string revision, JsonValue samples) {
+    var part = JsonValue.OfObject();
+    part.Set("commit", JsonValue.OfString(revision));
+    part.Set("target", JsonValue.OfString(target));
+    part.Set("shard", JsonValue.OfLong(shard));
+    part.Set("samples", samples);
+    Directory.Create("artifacts/shards");
+    File.WriteAllTextAtomic(ShardPath(target, shard), JsonValue.Stringify(part));
+}
+
+void MeasureShard(string target, int shard) {
+    Require(shard >= 0 && shard < ShardCount(), "invalid shard");
+    if (target == "browser-wasm") BrowserBench(shard);
+    else {
+        Require(target == "linux-x64", "unknown target");
+        CommitReport(shard);
+    }
+}
+
+// Validate one complete set of independent jobs before restoring catalog order.
+JsonValue MergeCases(JsonValue parts, JsonValue plan, bool browser) {
+    Require(parts.Length() == ShardCount(), "incomplete shard set");
+    var first = parts.At(0);
+    var byId = JsonValue.OfObject();
+    var hosts = JsonValue.OfArray();
+    var models = JsonValue.OfObject();
+    string label = "";
+    long start = first.Get("started_ms").AsLong();
+    for (int s = 0; s < parts.Length(); s++) {
+        var part = parts.At(s);
+        foreach (var key in ["platform", "measurement", "format", "z42_sha256"]) SameField(first, part, key, "shard");
+        if (browser) {
+            foreach (var key in ["commit", "target", "browser", "versions", "jiterpreter", "rounds", "z42_commit"]) SameField(first, part, key, "browser shard");
+        } else {
+            foreach (var key in ["ticks_per_second", "dotnet_sdk", "packages"]) SameField(first, part, key, "Linux shard");
+        }
+        var cpu = part.Get("cpu_model");
+        Require(cpu.AsString() != "" && part.Get("started_ms").AsLong() > 0, "missing shard host");
+        if (part.Get("started_ms").AsLong() < start) start = part.Get("started_ms").AsLong();
+        if (!models.ContainsKey(cpu.AsString())) {
+            label += (label == "" ? "" : " / ") + cpu.AsString();
+            models.Set(cpu.AsString(), cpu);
+        }
+        var host = JsonValue.OfObject();
+        host.Set("cpu_model", cpu);
+        host.Set("started_ms", part.Get("started_ms"));
+        if (!browser) host.Set("run", part.Get("run"));
+        hosts.Add(host);
+        var selected = ShardCases(plan, s);
+        var cases = part.Get("cases");
+        Require(cases.Length() == selected.Length(), "incomplete shard");
+        for (int i = 0; i < cases.Length(); i++) {
+            var row = cases.At(i);
+            var name = row.Get("case").AsString();
+            foreach (var key in ["case", "iterations", "warmup", "elements"]) SameField(row, selected.At(i), key, name);
+            Require(!byId.ContainsKey(name), "duplicate case " + name);
+            row.Set("cpu_model", cpu);
+            row.Set("shard", JsonValue.OfLong(s));
+            byId.Set(name, row);
+        }
+    }
+    var ordered = JsonValue.OfArray();
+    for (int i = 0; i < plan.Length(); i++) ordered.Add(byId.Get(plan.At(i).Get("case").AsString()));
+    CheckPythonMetrics(ordered);
+    first.Set("cases", ordered);
+    first.Set("hosts", hosts);
+    first.Set("started_ms", JsonValue.OfLong(start));
+    first.Set("cpu_model", JsonValue.OfString(label));
+    return first;
+}
+
+void CombineShards(string target) {
+    bool browser = target == "browser-wasm";
+    Require(browser || target == "linux-x64", "unknown shard target");
+    var git = new Process("git").Arg("rev-parse").Arg("HEAD").Run();
+    git.EnsureSuccess();
+    var revision = git.Stdout.Trim();
+    var plan = PlatformPlan(browser ? "browser-wasm" : "linux-x64.smoke");
+    var parts = JsonValue.OfArray();
+    for (int s = 0; s < ShardCount(); s++) {
+        var part = JsonValue.Parse(File.ReadAllText(ShardPath(target, s)));
+        Require(part.Get("commit").AsString() == revision && part.Get("target").AsString() == target &&
+            part.Get("shard").AsLong() == s, "wrong shard identity");
+        var samples = part.Get("samples");
+        if (!browser) {
+            Require(samples.Length() == Variants(plan).Length, "incomplete Linux rotation");
+            for (int i = 1; i < samples.Length(); i++) {
+                Comparable(samples.At(0), samples.At(i));
+                SameField(samples.At(0), samples.At(i), "z42_sha256", "rotation");
+            }
+            foreach (var mode in Variants(plan)) Require(SamePackage(samples, mode), "package changed: " + mode);
+        }
+        parts.Add(samples);
+    }
+    if (browser) {
+        SaveBrowser(MergeCases(parts, plan.Get("cases"), true));
+        return;
+    }
+    var runs = JsonValue.OfArray();
+    for (int i = 0; i < Variants(plan).Length; i++) {
+        var round = JsonValue.OfArray();
+        for (int s = 0; s < parts.Length(); s++) round.Add(parts.At(s).At(i));
+        runs.Add(MergeCases(round, plan.Get("cases"), false));
+    }
+    ExportCI(runs, revision);
+}

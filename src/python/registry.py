@@ -13,6 +13,8 @@ from cases.basic.int_sum import IntSumCase
 from cases.basic.object_create import ObjectCreateCase
 from cases.basic.odd_count import OddCountCase
 from cases.basic.positive_sum import PositiveSumCase
+from cases.basic.gather import GatherCase
+from cases.algorithm.sliding_sum import SlidingSumCase
 from cases.basic.prefix_sum import PrefixSumCase
 from cases.basic.square_sum import SquareSumCase
 from cases.language.direct_call import DirectCallCase
@@ -34,6 +36,9 @@ CASES = {
     "basic.positive_sum_sparse": PositiveSumCase,
     "basic.field_sum": FieldSumCase,
     "basic.prefix_sum": PrefixSumCase,
+    "algorithm.sliding_sum": SlidingSumCase,
+    "basic.gather_ordered": GatherCase,
+    "basic.gather_shuffled": GatherCase,
     "language.direct_call": DirectCallCase,
     "algorithm.insertion_sort": InsertionSortCase,
     "basic.odd_count": OddCountCase,

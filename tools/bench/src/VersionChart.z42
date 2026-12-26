@@ -12,11 +12,20 @@ JsonValue ChartValue(JsonValue metrics, string mode, string key, string basis) {
     return JsonValue.OfDouble(value.AsDouble() / reference.AsDouble());
 }
 
+JsonValue ChartMetrics(JsonValue row) {
+    return row.IsNull() ? row : row.Get("metrics");
+}
+
+string ChartCpu(JsonValue entries, JsonValue rows, int i) {
+    if (i < rows.Length() && !rows.At(i).IsNull() && rows.At(i).ContainsKey("cpu_model")) {
+        return rows.At(i).Get("cpu_model").AsString();
+    }
+    return entries.At(i).Get("cpu_model").AsString();
+}
+
 bool ConnectVersions(JsonValue entries, JsonValue rows, int i, string basis) {
-    var a = entries.At(i - 1);
-    var b = entries.At(i);
-    if (basis == "raw") return a.Get("cpu_model").AsString() == b.Get("cpu_model").AsString();
-    return rows.At(i - 1).Get(basis).Get("version").AsString() == rows.At(i).Get(basis).Get("version").AsString();
+    if (basis == "raw") return ChartCpu(entries, rows, i - 1) == ChartCpu(entries, rows, i);
+    return ChartMetrics(rows.At(i - 1)).Get(basis).Get("version").AsString() == ChartMetrics(rows.At(i)).Get(basis).Get("version").AsString();
 }
 
 string ChartY(double value, double scale) {
@@ -27,7 +36,7 @@ string VersionChart(JsonValue entries, JsonValue rows, string mode, string key, 
     double scale = basis == "raw" ? 0.0 : 1.0;
     var values = JsonValue.OfArray();
     for (int i = 0; i < rows.Length(); i++) {
-        var value = ChartValue(rows.At(i), mode, key, basis);
+        var value = ChartValue(ChartMetrics(rows.At(i)), mode, key, basis);
         values.Add(value);
         if (!value.IsNull() && value.AsDouble() > scale) scale = value.AsDouble();
     }
@@ -62,7 +71,7 @@ string ReadingText(JsonValue value) {
 }
 
 string VersionReading(JsonValue entries, JsonValue rows, int i, string mode, string key, string basis) {
-    var metrics = rows.At(i);
+    var metrics = ChartMetrics(rows.At(i));
     var value = ChartValue(metrics, mode, key, basis);
     var text = ReadingText(value);
     var info = "";
@@ -81,7 +90,7 @@ string VersionReading(JsonValue entries, JsonValue rows, int i, string mode, str
     }
     var delta = "—";
     if (i > 0 && !value.IsNull()) {
-        var last = ChartValue(rows.At(i - 1), mode, key, basis);
+        var last = ChartValue(ChartMetrics(rows.At(i - 1)), mode, key, basis);
         if (!last.IsNull() && last.AsDouble() > 0 && ConnectVersions(entries, rows, i, basis)) {
             double change = (value.AsDouble() / last.AsDouble() - 1.0) * 100.0;
             delta = (change > 0 ? "+" : "") + Escape(Display(change)) + "%";

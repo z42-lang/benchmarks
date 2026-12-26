@@ -11,6 +11,9 @@
 | fetch 包名 | 按锁文件下载、校验、解压并探测一个版本 |
 | probe [包名] | 只探测指定包的版本和库路径。省略包名时检查全部锁定包，首个缺失项会终止检查 |
 | prepare-ci [target] | 默认准备 linux-x64 的四个包。browser-wasm 只准备 .NET SDK，其余依赖由 browser 安装 |
+| shards | 输出 CI 分组编号列表 |
+| measure &lt;target&gt; &lt;shard&gt; | 仅测量该组的完整轮换，写入 artifacts/shards/ |
+| combine &lt;target&gt; | 检查并合并同一提交、同一平台的全部分组，生成报告 |
 | ci | 按当前 HEAD 完成轮换，写入 artifacts/commit/ |
 | browser | 在独立 Chromium 进程中验证和轮换三个嵌入式运行时，见[平台说明](../../docs/platforms.md) |
 | site commit browser-wasm | 校验两份报告并生成平台首页 |

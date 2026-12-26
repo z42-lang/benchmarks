@@ -1,0 +1,14 @@
+{
+  "id": "basic.gather_ordered", "version": 1, "track": "matched",
+  "title": "顺序索引读取", "generator": "gather_ordered", "oracle": "gather",
+  "references": ["language/arrays.md", "language/control-flow.md"],
+  "unit": "element",
+  "setup": "准备相同的 int32 数据、恒等索引排列和等长输出缓冲区。",
+  "kernel": "从头到尾逐项执行 output[i] = values[order[i]]，返回完整序列。禁止排序索引或批量复制。",
+  "vectors": [
+    {"input": {"values": [], "order": []}, "expected": []},
+    {"input": {"values": [7], "order": [0]}, "expected": [7]},
+    {"input": {"values": [-2147483648,0,2147483647], "order": [2,0,1]}, "expected": [2147483647,-2147483648,0]},
+    {"input": {"values": [2,-1,2,0], "order": [0,1,2,3]}, "expected": [2,-1,2,0]}
+  ]
+}

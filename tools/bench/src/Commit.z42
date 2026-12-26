@@ -39,6 +39,7 @@ JsonValue Aggregate(JsonValue runs, string revision) {
     Require(runs.Length() == MetricKeys(runs.At(0).Get("cases").At(0).Get("metrics")).Length, "incomplete rotation");
     var report = JsonValue.OfObject();
     foreach (var key in ["cpu_model", "started_ms", "dotnet_sdk", "measurement"]) report.Set(key, runs.At(0).Get(key));
+    if (runs.At(0).ContainsKey("hosts")) report.Set("hosts", runs.At(0).Get("hosts"));
     report.Set("z42_commit", JsonValue.OfString(Environment.GetEnvironmentVariable("Z42_COMMIT", "")));
     report.Set("history_format", JsonValue.OfLong(1));
     report.Set("format", JsonValue.OfLong(2));
@@ -55,7 +56,9 @@ JsonValue Aggregate(JsonValue runs, string revision) {
         foreach (var key in ["case", "title", "unit", "track", "version", "ops", "input_sha256", "warmup", "iterations", "elements"]) {
             item.Set(key, first.At(i).Get(key));
         }
-        if (first.At(i).ContainsKey("python_baseline")) item.Set("python_baseline", first.At(i).Get("python_baseline"));
+        foreach (var key in ["python_baseline", "shard", "cpu_model"]) {
+            if (first.At(i).ContainsKey(key)) item.Set(key, first.At(i).Get(key));
+        }
         var metrics = JsonValue.OfObject();
         foreach (var lang in MetricKeys(first.At(i).Get("metrics"))) {
             Require(SamePackage(runs, lang), "package changed: " + lang);
@@ -84,16 +87,17 @@ void ExportCI(JsonValue runs, string revision) {
     Console.WriteLine(dir + "report.html");
 }
 
-void CommitReport() {
+void CommitReport(int shard) {
     var git = new Process("git").Arg("rev-parse").Arg("HEAD").Run();
     git.EnsureSuccess();
     var profile = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.smoke.json"));
     var runs = JsonValue.OfArray();
     for (int i = 0; i < Variants(profile).Length; i++) {
-        var id = RunSmoke("", profile.Get("z42").AsString(), i);
+        var id = RunSmoke("", profile.Get("z42").AsString(), i, shard);
         var run = VerifiedSummary(id);
         if (i > 0) Comparable(runs.At(0), run);
         runs.Add(run);
     }
-    ExportCI(runs, git.Stdout.Trim());
+    if (shard < 0) ExportCI(runs, git.Stdout.Trim());
+    else SaveShard("linux-x64", shard, git.Stdout.Trim(), runs);
 }

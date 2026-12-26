@@ -2,12 +2,13 @@
   "dotnet_sdk": "dotnet-sdk-11.0.101",
   "iteration_divisor": 32,
   "divisors": {
-    "algorithm.binary_search": 8,
+    "stdlib.list_append": 128,
+    "algorithm.binary_search": 16,
     "algorithm.histogram": 24,
     "json.parse": 16,
     "json.stringify": 16,
     "stdlib.dictionary_lookup": 16,
     "stdlib.hashset_contains": 16,
-    "stdlib.hashset_contains_large": 16
+    "stdlib.hashset_contains_large": 32
   }
 }
