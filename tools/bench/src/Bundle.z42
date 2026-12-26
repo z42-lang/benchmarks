@@ -26,8 +26,8 @@ void ValidateBundle(JsonValue target, JsonValue data, string src, string revisio
     foreach (var name in BundleFiles(target)) {
         Require(File.ReadAllText(src + name).Trim() != "", "empty " + name);
     }
+    SameField(target, data, "measurement", id);
     if (!DesktopBundle(target)) {
-        SameField(target, data, "measurement", id);
         CheckBrowserReport(data);
     }
     var archive = JsonValue.Parse(File.ReadAllText(src + "history.json"));

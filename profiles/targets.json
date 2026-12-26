@@ -8,7 +8,7 @@
     "abi": "gnu",
     "mode": "process",
     "report": "desktop-history",
-    "measurement": "procfs-ticks-vmhwm-v1"
+    "measurement": "linux-process-v2"
   },
   {
     "id": "browser-wasm",

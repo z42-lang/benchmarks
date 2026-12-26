@@ -38,7 +38,7 @@ JsonValue MedianMetric(JsonValue runs, int slot, string lang) {
 JsonValue Aggregate(JsonValue runs, string revision) {
     Require(runs.Length() == MetricKeys(runs.At(0).Get("cases").At(0).Get("metrics")).Length, "incomplete rotation");
     var report = JsonValue.OfObject();
-    foreach (var key in ["cpu_model", "started_ms", "dotnet_sdk"]) report.Set(key, runs.At(0).Get(key));
+    foreach (var key in ["cpu_model", "started_ms", "dotnet_sdk", "measurement"]) report.Set(key, runs.At(0).Get(key));
     report.Set("z42_commit", JsonValue.OfString(Environment.GetEnvironmentVariable("Z42_COMMIT", "")));
     report.Set("history_format", JsonValue.OfLong(1));
     report.Set("format", JsonValue.OfLong(2));
