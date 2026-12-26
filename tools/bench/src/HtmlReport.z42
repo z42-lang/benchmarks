@@ -42,7 +42,7 @@ input{position:absolute;width:1px;height:1px;opacity:0}
 .scroll{overflow:auto;max-height:50vh}
 .overview table{border-spacing:0;margin:4px 0;font-size:13px}
 .overview th,.overview td{padding:5px 10px;border-bottom:1px solid #edf2f7;white-space:nowrap}
-.overview thead th{position:sticky;top:0;color:#475d78;background:#f4f7fa}
+.overview thead th{position:sticky;top:0;z-index:2;color:#475d78;background:#f4f7fa}
 .overview tbody tr:hover{background:#f4f7fa}
 .overview .higher{color:#a53b1a;font-weight:bold}.overview .lower{color:#09675c}
 .overview a,.back{color:#216098;text-underline-offset:3px}
@@ -75,7 +75,8 @@ footer{margin-top:16px;font-size:12px;line-height:1.85;overflow-wrap:anywhere}
 @media(max-width:640px){
 .overview{padding:8px}.overview table{font-size:12px}.overview th,.overview td{padding:6px 3px}
 .overview thead th{font-size:11px}.overview tbody th{white-space:normal;overflow-wrap:anywhere;min-width:65px}
-.overview tbody th{position:sticky;left:0;background:white}
+.overview tbody th{position:sticky;left:0;z-index:1;background:white}
+.overview thead th:first-child{left:0;z-index:3}
 main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;gap:18px}
 .group+ .group{margin-left:0}nav{align-items:flex-start;flex-direction:column}
 .group span{width:62px}h1{font-size:25px}.meta,.brand{font-size:12px}table{font-size:11px}
