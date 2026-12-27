@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 
-import {timing, memory, BoundaryMismatch} from './metrics.mjs';
+import {timing, memory, withClockRetries} from './metrics.mjs';
 
 const [manifest, plan, mode] = process.argv.slice(2);
 const assets = JSON.parse(await readFile(manifest, "utf8"));
@@ -56,16 +56,15 @@ try {
     let version, jiterpreter;
     // Only correctness vectors may share runtime state across cases.
     for (const batch of mode === 'verify' ? [requests] : requests.map(r => [r])) {
-        const rejected = [];
         const context = assets.variant + ' ' + mode + ' ' + batch[0].case;
-        for (;;) {
+        await withClockRetries(context, async rejected => {
             const current = await openPage();
             const {page} = current;
-            version ??= current.version;
-            jiterpreter ??= current.jiterpreter;
-            if (version !== current.version) throw Error('Runtime version changed');
-            const run = () => page.evaluate(input => globalThis.run(input), batch);
             try {
+                version ??= current.version;
+                jiterpreter ??= current.jiterpreter;
+                if (version !== current.version) throw Error('Runtime version changed');
+                const run = () => page.evaluate(input => globalThis.run(input), batch);
                 if (mode === 'memory') rows.push(await memory(browser, page, run));
                 else if (mode === 'time') {
                     const [row] = await timing(browser, run);
@@ -78,15 +77,10 @@ try {
                     rows.push({...row, rejected:rejected.map(e => e.readings)});
                 } else if (mode === 'verify') rows.push(...await run());
                 else throw Error('Unknown browser mode');
-                break;
-            } catch (error) {
-                if (!(error instanceof BoundaryMismatch) || rejected.length >= 2)
-                    throw Error(context + ': ' + error.message, {cause:error});
-                rejected.push(error);
             } finally {
                 await page.close();
             }
-        }
+        });
     }
     console.log(JSON.stringify({version, jiterpreter, rows, browser:browser.version()}));
 } finally {

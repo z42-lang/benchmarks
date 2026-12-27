@@ -34,6 +34,21 @@ export class BoundaryMismatch extends Error {
     }
 }
 
+// Both the host probe and real samples must pass the same clock check.
+// Each attempt owns its page. Never retry a trace, RSS or correctness error.
+export async function withClockRetries(context, attempt) {
+    const rejected = [];
+    for (;;) {
+        try {
+            return await attempt(rejected);
+        } catch (error) {
+            if (!(error instanceof BoundaryMismatch) || rejected.length >= 2)
+                throw Error(context + ': ' + error.message, {cause:error});
+            rejected.push(error);
+        }
+    }
+}
+
 export async function timing(browser, run) {
     const {result, marks} = await trace(browser, run);
     if (marks.length !== result.length * 2) throw Error('Missing timing marks');

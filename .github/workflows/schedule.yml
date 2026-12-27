@@ -8,6 +8,11 @@ on:
         description: '强制复测当前 main（忽略版本和时段去重）'
         type: boolean
         default: false
+  # A missed cron tick should not strand a failed main publication.
+  workflow_run:
+    workflows: [Benchmarks]
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: '8,23,38,53 * * * *'
 
@@ -20,7 +25,14 @@ permissions: {}
 
 jobs:
   check:
-    if: github.repository == 'z42-lang/benchmarks' && github.ref == 'refs/heads/main' && vars.BENCHMARK_PAGES != 'false'
+    if: >-
+      github.repository == 'z42-lang/benchmarks' && github.ref == 'refs/heads/main' &&
+      vars.BENCHMARK_PAGES != 'false' &&
+      (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.conclusion == 'failure' &&
+         github.event.workflow_run.head_repository.full_name == github.repository &&
+         github.event.workflow_run.head_sha == github.sha &&
+         (github.event.workflow_run.event == 'workflow_dispatch' || github.event.workflow_run.event == 'push')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -29,6 +41,7 @@ jobs:
       - name: Check for a new nightly in this three-hour UTC window
         env:
           GH_TOKEN: ${{ github.token }}
+          FAILED_RUN: ${{ github.event.workflow_run.id }}
           FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
         run: |
           set -euo pipefail
@@ -53,12 +66,14 @@ jobs:
           since=$(date -u -d "@$((now - 86400))" +%FT%TZ)
           runs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/benchmarks.yml/runs?branch=main&created=%3E%3D$since&per_page=100" \
             --jq '.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch" or .event == "schedule") |
-              {created_at, status, conclusion}')
-          reason=$(jq -rs --arg start "$start" '
+              {id, created_at, status, conclusion}')
+          reason=$(jq -rs --arg start "$start" --arg failed "$FAILED_RUN" '
             map(select(.created_at >= $start)) as $current |
             if any(.status != "completed") then "Main benchmark already queued or running"
             elif any($current[]; .conclusion == "success") then "Already measured in this window"
             elif ($current | length) >= 2 then "Retry limit reached for this window"
+            elif $failed != "" and (any($current[]; (.id | tostring) == $failed and .conclusion == "failure") | not)
+              then "Failure outside this window or no longer current"
             else "" end' <<< "$runs")
           if [[ -n "$reason" ]]; then
             echo "$reason" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -90,8 +105,8 @@ jobs:
             fi
           done
           if (( ${#changed[@]} == 0 )); then
-            echo "Nightly unchanged on both platforms; skipping benchmarks" >> "$GITHUB_STEP_SUMMARY"
+            echo "Nightly unchanged on both platforms; skipping benchmarks" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "New nightly for ${changed[*]}" >> "$GITHUB_STEP_SUMMARY"
+          echo "New nightly for ${changed[*]}" | tee -a "$GITHUB_STEP_SUMMARY"
           request_benchmarks
