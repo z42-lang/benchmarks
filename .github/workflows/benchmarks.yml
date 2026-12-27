@@ -31,6 +31,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check Chromium timing retry policy
+        run: node --test tools/bench/platforms/browser/metrics.test.mjs
+
       - name: Resolve one nightly release snapshot
         id: release
         env:

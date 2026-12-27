@@ -1,10 +1,8 @@
 // Exercise the actual Chromium clocks and RSS barriers before accepting data.
 import {chromium} from 'playwright-core';
-import {timing, memory} from './metrics.mjs';
+import {timing, memory, withClockRetries} from './metrics.mjs';
 
-const browser = await chromium.launch({executablePath:process.env.CHROME_BIN || '/usr/bin/chromium'});
-try {
-    const page = await browser.newPage();
+async function calibrate(page) {
     await page.route('https://bench.invalid/', route => route.fulfill({contentType:'text/html', body:'<!doctype html>'}));
     await page.goto('https://bench.invalid/');
     const [idle, busy] = await timing(browser, () => page.evaluate(async () => {
@@ -28,9 +26,23 @@ try {
         return [{}];
     }));
     const growth = (rss.sampled_rss_bytes - rss.baseline_rss_bytes) / 1048576;
-    console.log(JSON.stringify({idle, busy, growth, samples:rss.rss_samples}));
     if (idle.cpu_ns >= idle.wall_ns / 4 || busy.cpu_ns < 4 * idle.cpu_ns ||
         Math.abs(growth - 64) > 8 || rss.rss_samples < 3) throw Error('Chromium resource calibration failed');
+    return {idle, busy, growth, samples:rss.rss_samples};
+}
+
+const browser = await chromium.launch({executablePath:process.env.CHROME_BIN || '/usr/bin/chromium'});
+try {
+    const result = await withClockRetries('Chromium calibration', async rejected => {
+        const page = await browser.newPage();
+        try {
+            const probe = await calibrate(page);
+            return {...probe, rejected:rejected.map(e => e.readings)};
+        } finally {
+            await page.close();
+        }
+    });
+    console.log(JSON.stringify(result));
 } finally {
     await browser.close();
 }
