@@ -122,7 +122,34 @@ void WriteNightlies(JsonValue report, string dir) {
     File.WriteAllTextAtomic(dir + "history.html", NightlyHtml(archive));
 }
 
+void CheckPrecisionGaps() {
+    var rows = JsonValue.Parse("""
+[
+  {"metrics":{"z42-interp":{"cpu_ns_per_op":2,"wall_ns_per_op":3},"python":{"cpu_ns_per_op":4,"wall_ns_per_op":6,"version":"py"}}},
+  {"metrics":{"z42-interp":{"cpu_ns_per_op":null,"wall_ns_per_op":3},"python":{"cpu_ns_per_op":4,"wall_ns_per_op":6,"version":"py"}}},
+  {"metrics":{"z42-interp":{"cpu_ns_per_op":3},"python":{"cpu_ns_per_op":4,"version":"py"}}}
+]
+""");
+    var entries = JsonValue.Parse("""[{"cpu_model":"a"},{"cpu_model":"a"},{"cpu_model":"a"}]""");
+    var mode = "z42-interp";
+    var cpu = "cpu_ns_per_op";
+    var svg = VersionChart(entries, rows, mode, cpu, "python");
+    Require(svg.Contains("M100 ") && svg.Contains("M500 ") && !svg.Contains("M300 ") && !svg.Contains(" L500 "), "gap without interpolation");
+    var reading = VersionReading(entries, rows, 1, mode, cpu, "python");
+    Require(reading.Contains(ChartLabel("z42 解释 CPU 精度不足")) && reading.Contains("4 ns/op") && !reading.Contains("较上版"), "missing Z42 CPU");
+    Require(VersionReading(entries, rows, 2, mode, cpu, "python").Contains("较上版 —"), "no delta across gap");
+    var metrics = ChartMetrics(rows.At(1));
+    metrics.Get("python").Set(cpu, JsonValue.OfNull());
+    Require(VersionReading(entries, rows, 1, mode, cpu, "python").Contains("双方 CPU 精度不足"), "both unresolved");
+    Require(VersionReading(entries, rows, 1, mode, "wall_ns_per_op", "python").Contains(ChartLabel("0.5×")), "wall unaffected");
+    metrics.Get(mode).Set(cpu, JsonValue.OfLong(2));
+    Require(VersionReading(entries, rows, 1, mode, cpu, "python").Contains("Python 基准 CPU 精度不足"), "missing baseline CPU");
+    Require(VersionReading(entries, rows, 1, mode, cpu, "raw").Contains(ChartLabel("2 ns/op")), "raw unaffected");
+    Require(MissingReading(metrics, mode, cpu, "csharp") == "缺少基准" && MissingReading(JsonValue.OfNull(), mode, cpu, "raw") == "无可比记录", "unavailable history");
+}
+
 void CheckVersionHistory() {
+    CheckPrecisionGaps();
     var seed = JsonValue.Parse(File.ReadAllText("src/assets/history/linux-x64.json"));
     var report = JsonValue.Parse(JsonValue.Stringify(seed.Get("entries").At(1)));
     report.Set("target", seed.Get("target"));

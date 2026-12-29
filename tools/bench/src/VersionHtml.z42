@@ -98,8 +98,9 @@ string TrendCard(JsonValue entries, JsonValue row, string mode, bool browser) {
             + "<div class=reading>" + version + "<br>" + Escape(ChartCpu(entries, rows, i))
             + (browser ? " · Chromium " + Escape(point.Get("browser").AsString()) : "");
         foreach (var key in TrendKeys()) {
-            panel += "<div class='metricOption " + key + "'>原值 " + ReadingText(ChartValue(ChartMetrics(rows.At(i)), mode, key, "raw"))
-                + (key == "peak_mib" ? " MiB" : " ns/op");
+            var raw = ChartValue(ChartMetrics(rows.At(i)), mode, key, "raw");
+            panel += "<div class='metricOption " + key + "'>";
+            if (!raw.IsNull()) panel += "原值 " + ReadingText(raw, key);
             foreach (var basis in TrendBases(browser)) {
                 panel += "<div class='basisOption " + basis + "'>" + VersionReading(entries, rows, i, mode, key, basis) + "</div>";
             }
@@ -120,7 +121,8 @@ string NightlyHtml(JsonValue archive) {
         + "<span><a href='report.html'>当前对比</a> · <a href='stability.html'>运行稳定性</a> · <a href='history.json'>历史 JSON</a></span></div>"
         + "<h1>Z42 版本趋势</h1><p>" + (browser ? "Browser wasm" : Escape(archive.Get("target").AsString())) + " · " + entries.Length().ToString()
         + " 个 SDK · 同次测试的 Z42 中位数 ÷ 基准中位数，虚线为 1×，越低越好。各图独立从零起算。<br>"
-        + "悬停预览，点击或按方向键选中版本。缺基准时请看绝对值。缺测、基准版本变化或绝对值跨 CPU 型号时断线。不同主机仍需复测。</p>"
+        + "悬停预览，点击或按方向键选中版本。缺测、基准版本变化或绝对值跨 CPU 型号时断线。不同主机仍需复测。"
+        + (browser ? "" : "<br>任一轮 CPU 少于 10 个刻度时，该配置的 CPU 数据留空。可切换到墙钟时间。仅基准精度不足时仍可查看 Z42 绝对值。") + "</p>"
         + TrendControls(metrics, browser) + AreaFilters(cases);
     foreach (var mode in HistoryModes(metrics)) {
         html += "<section class='" + mode + "'><div class='caption'><span>" + VersionDate(entries.At(0))
