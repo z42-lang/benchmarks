@@ -10,9 +10,10 @@ void SameField(JsonValue a, JsonValue b, string key, string context) {
 }
 
 void Comparable(JsonValue first, JsonValue current) {
-    foreach (var key in ["runner", "platform", "cpu_model", "affinity", "kernel", "measurement", "ticks_per_second"]) {
+    foreach (var key in ["runner", "platform", "cpu_model", "affinity", "kernel", "measurement"]) {
         SameField(first, current, key, current.Get("run").AsString());
     }
+    if (!UsesProcessClock(first)) SameField(first, current, "ticks_per_second", "CPU counter");
     var a = first.Get("cases");
     var b = current.Get("cases");
     Require(a.Length() == b.Length(), "different case sets");

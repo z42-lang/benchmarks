@@ -2,14 +2,8 @@ using System.Diagnostics;
 
 static class Runner
 {
-    static long CpuTicks()
-    {
-        var stat = File.ReadAllText("/proc/self/stat");
-        var fields = stat[(stat.LastIndexOf(')') + 2)..].Split(' ');
-        return long.Parse(fields[11]) + long.Parse(fields[12]);
-    }
-
-    public static object Measure(IWorkload workload, int loops, int warmup, Action<string>? mark = null)
+    public static object Measure(IWorkload workload, int loops, int warmup, Action<string>? mark = null,
+                                 Func<long>? cpuClock = null)
     {
         mark?.Invoke("warmup");
         long checksum = workload.RunBatch(warmup);
@@ -21,19 +15,20 @@ static class Runner
                 if (workload.RunBatch(warmup) != checksum) throw new InvalidOperationException("Unstable warmup result");
             }
         }
-        long before = OperatingSystem.IsBrowser() ? 0 : CpuTicks();
+        long before = cpuClock?.Invoke() ?? 0;
         mark?.Invoke("begin");
         long start = Stopwatch.GetTimestamp();
         checksum += workload.RunBatch(loops);
-        long elapsed = (long)Stopwatch.GetElapsedTime(start).TotalNanoseconds;
+        long end = Stopwatch.GetTimestamp();
+        long cpu = (cpuClock?.Invoke() ?? 0) - before;
         mark?.Invoke("end");
-        if (OperatingSystem.IsBrowser())
+        long elapsed = (long)Stopwatch.GetElapsedTime(start, end).TotalNanoseconds;
+        if (cpuClock is null)
             return new { checksum, output = workload.Output, ops = workload.Size * loops, wall_ns = elapsed };
-        long cpu = CpuTicks() - before;
         var peak = File.ReadLines("/proc/self/status").First(line => line.StartsWith("VmHWM:"));
         return new {
             checksum, output = workload.Output, ops = workload.Size * loops,
-            wall_ns = elapsed, cpu_ticks = cpu,
+            wall_ns = elapsed, cpu_ns = cpu,
             peak_rss_bytes = long.Parse(peak.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)[1]) * 1024
         };
     }

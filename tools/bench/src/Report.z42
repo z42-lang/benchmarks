@@ -7,20 +7,19 @@ using Std.Collections;
 // Format 1 contains a single scalar case at the root. Format 2 stores a
 // separate input and sample stream per case and archives verification answers.
 JsonValue CaseSummary(JsonValue plan, JsonValue config, string root, bool legacy) {
-    bool combined = plan.Get("format").AsLong() == 4;
+    bool combined = plan.Get("format").AsLong() >= 4;
     var name = config.Get("case").AsString();
     CheckRelativePath(name);
     Require(!name.Contains("/"), "invalid case ID");
     var dir = legacy ? root : root + name + "/";
     var prefix = legacy ? "" : name + "-";
     Require(config.Get("input_sha256").AsString() == Sha256.HashHex(File.ReadAllBytes(dir + "input.json")), name + " input changed");
-    long hz = plan.Get("ticks_per_second").AsLong();
     long loops = config.Get("iterations").AsLong();
     long size = config.Get("elements").AsLong();
 
     long warmup = config.Get("warmup").AsLong();
     long count = legacy ? config.Get("vector_count").AsLong() : config.Get("checks").Length();
-    Require(hz > 0 && size > 0 && loops > 0 && count > 0 && warmup >= 0, "bad manifest");
+    Require(size > 0 && loops > 0 && count > 0 && warmup >= 0, "bad manifest");
     Require(loops <= 2147483647 / size, "invalid workload");
     long ops = size * loops;
     var rows = JsonValue.OfObject();
@@ -71,16 +70,12 @@ JsonValue CaseSummary(JsonValue plan, JsonValue config, string root, bool legacy
             Require(Matches(rows.Get(key), config.Get("expected"), size, loops, warmup), "invalid " + prefix + key);
         }
         var timing = rows.Get(language + "-timing");
-        long ticks = timing.Get("cpu_ticks").AsLong();
         long wall = timing.Get("wall_ns").AsLong();
         var memory = combined ? timing : rows.Get(language + "-memory");
         long peak = memory.Get("peak_rss_bytes").AsLong();
-        Require(ticks >= 0 && wall > 0 && peak > 0, "invalid metrics");
-        double cpu = (double)ticks * 1000000000.0 / hz;
+        Require(wall > 0 && peak > 0, "invalid metrics");
         var metric = JsonValue.OfObject();
-        metric.Set("cpu_ticks", JsonValue.OfLong(ticks));
-        metric.Set("cpu_ns", ticks < 10 ? JsonValue.OfNull() : JsonValue.OfDouble(cpu));
-        metric.Set("cpu_ns_per_op", ticks < 10 ? JsonValue.OfNull() : JsonValue.OfDouble(cpu / ops));
+        ReadCpu(metric, timing, plan, ops);
         metric.Set("wall_ns", JsonValue.OfLong(wall));
         metric.Set("wall_ns_per_op", JsonValue.OfDouble((double)wall / ops));
         metric.Set("peak_rss_bytes", JsonValue.OfLong(peak));
@@ -99,9 +94,11 @@ JsonValue VerifiedSummary(string run) {
     var dir = "artifacts/" + run + "/";
     var plan = JsonValue.Parse(File.ReadAllText(dir + "manifest.json"));
     long format = plan.Get("format").AsLong();
-    Require((format >= 1 && format <= 4) && plan.Get("run").AsString() == run, "unexpected smoke manifest");
+    Require((format >= 1 && format <= 5) && plan.Get("run").AsString() == run, "unexpected smoke manifest");
     Require((format >= 3) == plan.ContainsKey("z42_jit"), "unexpected VM mode metadata");
     if (format == 4) Require(plan.Get("measurement").AsString() == "linux-process-v2", "unexpected Linux measurement");
+    Require((format == 5) == UsesProcessClock(plan), "unexpected CPU clock");
+    if (format == 5) Require(!plan.ContainsKey("ticks_per_second") && plan.ContainsKey("runner"), "invalid process clock metadata");
     var summary = JsonValue.OfArray();
     if (format == 1) {
         summary.Add(CaseSummary(plan, plan, dir, true));
@@ -122,7 +119,7 @@ JsonValue VerifiedSummary(string run) {
     index.Set("run", plan.Get("run"));
     if (plan.ContainsKey("z42_sha256")) index.Set("z42_sha256", plan.Get("z42_sha256"));
     index.Set("platform", plan.Get("platform"));
-    index.Set("ticks_per_second", plan.Get("ticks_per_second"));
+    if (format < 5) index.Set("ticks_per_second", plan.Get("ticks_per_second"));
     index.Set("cases", summary);
     if (plan.ContainsKey("runner")) {
         foreach (var key in ["runner", "cpu_model", "affinity", "kernel", "started_ms", "measurement", "dotnet_sdk"]) {

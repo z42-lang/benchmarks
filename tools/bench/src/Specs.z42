@@ -27,6 +27,7 @@ void Check(bool gaps) {
     CheckNavigation();
     CheckBrowserContract();
     CheckVersionHistory();
+    CheckLinuxCpu();
     var pages = new HashSet<string>();
     var linked = new HashSet<string>();
     var ids = new HashSet<string>();

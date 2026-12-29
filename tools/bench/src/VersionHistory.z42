@@ -145,6 +145,11 @@ void CheckPrecisionGaps() {
     metrics.Get(mode).Set(cpu, JsonValue.OfLong(2));
     Require(VersionReading(entries, rows, 1, mode, cpu, "python").Contains("Python 基准 CPU 精度不足"), "missing baseline CPU");
     Require(VersionReading(entries, rows, 1, mode, cpu, "raw").Contains(ChartLabel("2 ns/op")), "raw unaffected");
+    entries.At(1).Set("measurement", JsonValue.OfString("linux-process-v3"));
+    Require(VersionReading(entries, rows, 1, mode, cpu, "raw").Contains("较上版 —"), "no change across CPU clocks");
+    Require(!ConnectVersions(entries, rows, 1, "python", cpu) &&
+        ConnectVersions(entries, rows, 1, "python", "wall_ns_per_op") &&
+        ConnectVersions(entries, rows, 1, "raw", "peak_mib"), "only CPU clock changed");
     Require(MissingReading(metrics, mode, cpu, "csharp") == "缺少基准" && MissingReading(JsonValue.OfNull(), mode, cpu, "raw") == "无可比记录", "unavailable history");
 }
 
@@ -177,7 +182,7 @@ void CheckVersionHistory() {
         ChartValue(test, "z42-interp", "peak_mib", "raw").AsDouble() == 2.0, "ratio and zero basis");
     var text = JsonValue.Stringify(history);
     Require(history.Get("entries").Length() == 2 && text.Contains("python") && text.Contains("csharp"), "deduplicate and filter");
-    Require(!ConnectVersions(history.Get("entries"), JsonValue.OfArray(), 1, "raw"), "different CPUs");
+    Require(!ConnectVersions(history.Get("entries"), JsonValue.OfArray(), 1, "raw", "cpu_ns_per_op"), "different CPUs");
     report.Set("z42_sha256", JsonValue.OfString(Sha256.HashStringHex("next")));
     var metrics = JsonValue.OfObject();
     metrics.Set("z42-interp", row.Get("metrics").Get("z42-interp"));
@@ -188,9 +193,9 @@ void CheckVersionHistory() {
     Require(NightlyHtml(next).Contains(" L500 ") && NightlyHtml(next).Contains("缺测"), "same CPU trend and missing sample");
     Require(ChartValue(ChartMetrics(FindChartRow(report, row)), "z42-jit", "peak_mib", "raw").IsNull(), "missing mode");
     var chartRows = JsonValue.Parse("""[{"cpu_model":"cpu-a"},{"cpu_model":"cpu-b"}]""");
-    Require(!ConnectVersions(next.Get("entries"), chartRows, 1, "raw"), "different case CPUs");
+    Require(!ConnectVersions(next.Get("entries"), chartRows, 1, "raw", "cpu_ns_per_op"), "different case CPUs");
     chartRows.At(1).Set("cpu_model", chartRows.At(0).Get("cpu_model"));
-    Require(ConnectVersions(history.Get("entries"), chartRows, 1, "raw"), "same case CPU across hosts");
+    Require(ConnectVersions(history.Get("entries"), chartRows, 1, "raw", "cpu_ns_per_op"), "same case CPU across hosts");
     row.Set("warmup", JsonValue.OfLong(99));
     Require(FindChartRow(seed.Get("entries").At(1), row).IsNull(), "different workload");
 }

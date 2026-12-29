@@ -20,6 +20,7 @@ void PrepareCI(string target) {
 JsonValue MedianMetric(JsonValue runs, int slot, string lang) {
     var metric = JsonValue.OfObject();
     foreach (var key in ["cpu_ticks", "wall_ns", "peak_rss_bytes", "cpu_ns", "cpu_ns_per_op", "wall_ns_per_op", "peak_mib"]) {
+        if (key == "cpu_ticks" && UsesProcessClock(runs.At(0))) continue;
         var values = JsonValue.OfArray();
         bool missing = false;
         for (int i = 0; i < runs.Length(); i++) {
@@ -47,7 +48,7 @@ JsonValue Aggregate(JsonValue runs, string revision) {
     if (runs.At(0).ContainsKey("z42_sha256")) report.Set("z42_sha256", runs.At(0).Get("z42_sha256"));
     report.Set("platform", runs.At(0).Get("platform"));
     report.Set("target", JsonValue.OfString("linux-x64"));
-    report.Set("ticks_per_second", runs.At(0).Get("ticks_per_second"));
+    if (!UsesProcessClock(report)) report.Set("ticks_per_second", runs.At(0).Get("ticks_per_second"));
     report.Set("rounds", JsonValue.OfLong(runs.Length()));
     var cases = JsonValue.OfArray();
     var first = runs.At(0).Get("cases");
