@@ -66,36 +66,50 @@ string ChartLabel(string text) {
     return "<small aria-hidden='true'>" + text + "</small>";
 }
 
-string ReadingText(JsonValue value) {
-    return value.IsNull() ? "缺测" : MetricText(value);
+string ReadingText(JsonValue value, string key) {
+    if (value.IsNull()) return key == "cpu_ns_per_op" ? "CPU 精度不足" : "缺测";
+    return MetricText(value) + (key == "peak_mib" ? " MiB" : " ns/op");
+}
+
+// Only a recorded mode with a null CPU reading indicates insufficient precision.
+// An incompatible workload, absent mode or missing baseline has no such evidence.
+string MissingReading(JsonValue metrics, string mode, string key, string basis) {
+    if (metrics.IsNull()) return "无可比记录";
+    if (!metrics.ContainsKey(mode)) return "无 " + Label(mode) + " 记录";
+    bool missing = metrics.Get(mode).Get(key).IsNull();
+    bool baseline = basis != "raw" && metrics.ContainsKey(basis) && metrics.Get(basis).Get(key).IsNull();
+    if (missing || baseline) {
+        var source = missing ? (baseline ? "双方" : Label(mode)) : ModeLabel(metrics, basis) + " 基准";
+        return source + (key == "cpu_ns_per_op" ? " CPU 精度不足" : " 缺测");
+    }
+    return "缺少基准";
 }
 
 string VersionReading(JsonValue entries, JsonValue rows, int i, string mode, string key, string basis) {
     var metrics = ChartMetrics(rows.At(i));
     var value = ChartValue(metrics, mode, key, basis);
-    var text = ReadingText(value);
     var info = "";
-    if (basis != "raw") {
-        if (metrics.IsNull() || !metrics.ContainsKey(basis)) return ChartLabel("缺少基准") + "缺少基准";
+    if (basis != "raw" && !metrics.IsNull() && metrics.ContainsKey(basis)) {
         var reference = metrics.Get(basis);
         var number = reference.Get(key);
         if (!number.IsNull() && number.AsDouble() == 0.0) {
             var raw = ChartValue(metrics, mode, key, "raw");
-            var label = raw.IsNull() ? "缺测" : ReadingText(raw) + (key == "peak_mib" ? " MiB" : " ns/op") + "（原值）";
-            return ChartLabel(label) + "基准为 0，使用原值";
+            if (!raw.IsNull()) return ChartLabel(ReadingText(raw, key) + "（原值）") + "基准为 0，使用原值";
         }
-        if (!value.IsNull()) text += "×";
-        info = "<br>" + Escape(reference.Get("version").AsString()) + " · " + ReadingText(number)
-            + (number.IsNull() ? "" : (key == "peak_mib" ? " MiB" : " ns/op"));
+        info = "<br>" + Escape(reference.Get("version").AsString()) + " · " + ReadingText(number, key);
     }
+    if (value.IsNull()) {
+        var reason = MissingReading(metrics, mode, key, basis);
+        return ChartLabel(reason) + "<strong>" + reason + "</strong>" + info;
+    }
+    var text = basis == "raw" ? ReadingText(value, key) : MetricText(value) + "×";
     var delta = "—";
-    if (i > 0 && !value.IsNull()) {
+    if (i > 0) {
         var last = ChartValue(ChartMetrics(rows.At(i - 1)), mode, key, basis);
         if (!last.IsNull() && last.AsDouble() > 0 && ConnectVersions(entries, rows, i, basis)) {
             double change = (value.AsDouble() / last.AsDouble() - 1.0) * 100.0;
             delta = (change > 0 ? "+" : "") + Escape(Display(change)) + "%";
         }
     }
-    if (basis == "raw" && !value.IsNull()) text += key == "peak_mib" ? " MiB" : " ns/op";
     return ChartLabel(text) + "<strong>" + text + "</strong>　较上版 " + delta + info;
 }

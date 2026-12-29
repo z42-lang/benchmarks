@@ -140,6 +140,7 @@ gh workflow run schedule.yml --repo z42-lang/benchmarks --ref main
 - 定时任务仅在 nightly 包变化后重测。代码推送和直接手动运行 `Benchmarks` 仍使用最新 nightly 完整测试。两次运行之间被覆盖的构建不会补测。
 - 主分支发布前读取 Pages 的 `summary.json` 和 `history.json`，校验最后一次记录的提交及 SDK 摘要。读取或校验失败会停止发布。浏览器旧版摘要没有主机和时间信息，从新格式首次发布开始累计。主分支从读取到部署串行执行，只有最新提交可发布。
 - 每个平台独立归档。相同 SDK SHA-256 重新测量后替换旧记录，新 SDK 追加。只绘制 Z42 解释执行和可用 JIT 的趋势，保留同轮 Python、C# 的中位数和运行时版本作为基准。默认以 Python 为 1，浏览器还可选择 C# 解释或默认模式。相对值在基准版本变化时断线，绝对值跨 CPU 型号断线。输入摘要、用例版本或工作量变化显示缺测。相同型号也不能保证同机，重要回归需固定机器复测。
+- Linux 任一轮 CPU 读数少于 10 刻度时，该配置的 CPU 趋势留空。点选版本可区分 Z42、基准或双方精度不足。仅基准精度不足时，Z42 原值仍可查看。缺口两侧不连线、不跨版本计算变化率，墙钟时间和内存独立显示。
 - 点击或用方向键选择图中版本，查看原值、倍数、主机和较上一版本的变化。无同轮基准或基准为零时只展示原值，比例图留空。归一化能减少部分环境影响，无法消除不同处理器、Chromium 或运行时带来的差异。
 - [历史基准](../../src/assets/history/linux-x64-baselines.json) 来自 24 份 Linux 发布归档的 `summary.json`，每项附 Actions artifact ID。键为原始 Z42 记录经 `NightlyPoint` 投影和 `JsonValue.Stringify` 序列化后的 SHA-256。仅在整条记录匹配时补齐，后续发布直接保存同轮基准。
 - [首次归档](../../src/assets/history/linux-x64.json) 取自 [a5b1765](https://github.com/z42-lang/benchmarks/actions/runs/50034427561) 与 [0af972b](https://github.com/z42-lang/benchmarks/actions/runs/50200556123) 的 summary.json 和原轮次页。前者缺少 Z42 提交记录，后者通过 SDK SHA-256 对应到 88f5baa。
