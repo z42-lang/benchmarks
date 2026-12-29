@@ -29,7 +29,7 @@ JsonValue BuildCandidates(JsonValue plan, string dir) {
 Process Candidate(JsonValue paths, string language) {
     if (language == "z42-interp" || language == "z42-jit") {
         var sdk = Path.GetDirectoryName(paths.Get("z42").AsString());
-        return new Process(sdk + "/bin/z42vm").Arg("--mode").Arg(language == "z42-interp" ? "interp" : "jit")
+        return Z42Child(sdk + "/bin/z42vm").Arg("--mode").Arg(language == "z42-interp" ? "interp" : "jit")
             .Arg("artifacts/build/z42/candidate.zpkg").Arg("--");
     }
     if (language == "csharp") {
