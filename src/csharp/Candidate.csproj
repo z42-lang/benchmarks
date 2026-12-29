@@ -21,6 +21,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Program.cs" Condition="'$(Browser)' == 'true'" />
+    <Compile Remove="platforms/linux/**/*.cs" Condition="'$(Browser)' == 'true'" />
     <Compile Remove="platforms/browser/**/*.cs" Condition="'$(Browser)' != 'true'" />
   </ItemGroup>
 

@@ -1,0 +1,54 @@
+namespace Bench;
+using Std.Json;
+
+bool UsesProcessClock(JsonValue metadata) {
+    return metadata.ContainsKey("measurement") && metadata.Get("measurement").AsString() == "linux-process-v3";
+}
+
+// The previous counter has a known quantization error. Never apply its cutoff
+// to direct process-clock readings or infer nanoseconds from a missing value.
+void ReadCpu(JsonValue metric, JsonValue timing, JsonValue plan, long ops) {
+    if (UsesProcessClock(plan)) {
+        long ns = timing.Get("cpu_ns").AsLong();
+        Require(ns > 0 && !timing.ContainsKey("cpu_ticks"), "invalid process CPU sample");
+        metric.Set("cpu_ns", JsonValue.OfLong(ns));
+        metric.Set("cpu_ns_per_op", JsonValue.OfDouble((double)ns / ops));
+        return;
+    }
+    long hz = plan.Get("ticks_per_second").AsLong();
+    long ticks = timing.Get("cpu_ticks").AsLong();
+    Require(hz > 0 && ticks >= 0, "invalid CPU counter");
+    double cpu = (double)ticks * 1000000000.0 / hz;
+    metric.Set("cpu_ticks", JsonValue.OfLong(ticks));
+    metric.Set("cpu_ns", ticks < 10 ? JsonValue.OfNull() : JsonValue.OfDouble(cpu));
+    metric.Set("cpu_ns_per_op", ticks < 10 ? JsonValue.OfNull() : JsonValue.OfDouble(cpu / ops));
+}
+
+string LinuxClockNote(JsonValue index) {
+    if (UsesProcessClock(index)) return "CPU 使用进程时钟，累计所有线程的用户态和内核态时间，单位为纳秒。";
+    return "CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString() + " 个刻度，任一轮低于 10 个刻度时不换算。";
+}
+
+void CheckLinuxCpu() {
+    var clock = JsonValue.Parse("""{"measurement":"linux-process-v3"}""");
+    var metric = JsonValue.OfObject();
+    ReadCpu(metric, JsonValue.Parse("""{"cpu_ns":65000001}"""), clock, 100000000);
+    Require(metric.Get("cpu_ns").AsLong() == 65000001 && !metric.ContainsKey("cpu_ticks") &&
+        metric.Get("cpu_ns_per_op").AsDouble() == 0.65000001, "sub-100ms process CPU");
+    var runs = JsonValue.OfArray();
+    for (int i = 0; i < 4; i++) {
+        var run = JsonValue.Parse("""{"measurement":"linux-process-v3","cases":[{"metrics":{"z42-interp":{"version":"test","wall_ns":90000000,"wall_ns_per_op":0.9,"peak_rss_bytes":1048576,"peak_mib":1}}}]}""");
+        var sample = JsonValue.OfObject();
+        sample.Set("cpu_ns", JsonValue.OfLong(65000000 + i));
+        ReadCpu(run.Get("cases").At(0).Get("metrics").Get("z42-interp"), sample, clock, 100000000);
+        runs.Add(run);
+    }
+    var median = MedianMetric(runs, 0, "z42-interp");
+    Require(median.Get("cpu_ns").AsDouble() == 65000001.5 && !median.ContainsKey("cpu_ticks"), "direct CPU median");
+    var legacy = JsonValue.Parse("""{"measurement":"linux-process-v2","ticks_per_second":100}""");
+    var old = JsonValue.OfObject();
+    ReadCpu(old, JsonValue.Parse("""{"cpu_ticks":9}"""), legacy, 100000000);
+    Require(old.Get("cpu_ns").IsNull() && old.Get("cpu_ns_per_op").IsNull(), "unresolved archive");
+    ReadCpu(old, JsonValue.Parse("""{"cpu_ticks":10}"""), legacy, 100000000);
+    Require(old.Get("cpu_ns_per_op").AsDouble() == 1.0, "archive tick boundary");
+}

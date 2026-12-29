@@ -178,5 +178,5 @@ string RenderRuns(JsonValue data, bool stability) {
     html += nav + "</nav>" + AreaFilters(data.Get("comparisons"));
     foreach (var lang in variants) html += HistoryPanel(data, lang);
     return html + "<footer>" + Escape(first.Get("cpu_model").AsString())
-        + (browser ? " · 每轮计时和渲染进程 RSS 独立采样。" : " · CPU 不满 10 刻度时不估算，缺失点不连线。") + "横轴按运行顺序等距排列。各项可展开查看逐次读数。</footer></main></body></html>";
+        + (browser ? " · 每轮计时和渲染进程 RSS 独立采样。" : " · " + LinuxClockNote(first)) + "横轴按运行顺序等距排列。各项可展开查看逐次读数。</footer></main></body></html>";
 }

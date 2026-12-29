@@ -81,7 +81,7 @@ void CheckPythonBaselines() {
         // Simulate independently scheduled machines and reassemble in catalog order.
         var parts = JsonValue.OfArray();
         for (int s = 0; s < ShardCount(); s++) {
-            var part = JsonValue.Parse("""{"platform":"test","measurement":"test","format":2,"z42_sha256":"test","ticks_per_second":100,"dotnet_sdk":"test","packages":{},"run":"test","started_ms":1}""");
+            var part = JsonValue.Parse("""{"platform":"test","measurement":"linux-process-v3","format":2,"z42_sha256":"test","dotnet_sdk":"test","packages":{},"run":"test","started_ms":1}""");
             var selected = ShardCases(cases, s);
             BindPythonCases(selected);
             part.Set("cases", selected);

@@ -23,8 +23,15 @@ Process Dotnet(string path) {
         .Env("DOTNET_ROLL_FORWARD", "Disable").Timeout(120000);
 }
 
+// A controller launched from another SDK exports its own VM and libraries.
+// Let the selected SDK resolve its siblings on disk for both build and run.
+Process Z42Child(string executable) {
+    return new Process(executable).EnvRemove("Z42_HOME").EnvRemove("Z42_LIBS")
+        .EnvRemove("Z42_PORTABLE_VM").EnvRemove("Z42_PORTABLE_LIBS");
+}
+
 Process BuildZ42(string sdk) {
-    return new Process(sdk).Arg("build").Arg("src/z42").Arg("--release")
+    return Z42Child(sdk).Arg("build").Arg("src/z42").Arg("--release")
         .Arg("--output-dir").Arg("artifacts/build/z42").Timeout(120000);
 }
 

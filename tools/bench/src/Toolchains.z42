@@ -87,7 +87,8 @@ void Toolchains(string id, bool inspect) {
 void Probe(JsonValue item, string root) {
     var entry = root + "/" + item.Get("entry").AsString();
     Require(File.Exists(entry), "missing " + entry);
-    var result = new Process(entry).Arg(item.Get("probe").AsString())
+    var probe = item.Get("id").AsString() == "z42-nightly" ? Z42Child(entry) : new Process(entry);
+    var result = probe.Arg(item.Get("probe").AsString())
         .Env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
         .EnvRemove("PYTHONHOME").EnvRemove("PYTHONPATH").Run();
     result.EnsureSuccess();

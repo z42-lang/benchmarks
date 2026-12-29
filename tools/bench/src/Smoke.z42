@@ -29,7 +29,7 @@ JsonValue BuildCandidates(JsonValue plan, string dir) {
 Process Candidate(JsonValue paths, string language) {
     if (language == "z42-interp" || language == "z42-jit") {
         var sdk = Path.GetDirectoryName(paths.Get("z42").AsString());
-        return new Process(sdk + "/bin/z42vm").Arg("--mode").Arg(language == "z42-interp" ? "interp" : "jit")
+        return Z42Child(sdk + "/bin/z42vm").Arg("--mode").Arg(language == "z42-interp" ? "interp" : "jit")
             .Arg("artifacts/build/z42/candidate.zpkg").Arg("--");
     }
     if (language == "csharp") {
@@ -59,7 +59,7 @@ void Sample(JsonValue paths, string language, string dir, string file, string ph
     File.AppendAllText(dir + "samples.jsonl", JsonValue.Stringify(result) + "\n");
     Require(correct, id + " wrong answer or operation count");
     if (phase == "timing") {
-        Require(result.Get("wall_ns").AsLong() > 0 && result.Get("cpu_ticks").AsLong() >= 0, id + " invalid timer");
+        Require(result.Get("wall_ns").AsLong() > 0 && result.Get("cpu_ns").AsLong() > 0, id + " invalid timer");
         Require(result.Get("peak_rss_bytes").AsLong() > 0, id + " missing VmHWM");
     }
 }
@@ -109,14 +109,11 @@ string RunSmoke(string selected, string candidate, int rotation, int shard) {
     Console.WriteLine(dir);
     RecordEnvironment(plan);
     var paths = BuildCandidates(plan, dir);
-    var hz = new Process("getconf").Arg("CLK_TCK").Run();
-    hz.EnsureSuccess();
-    plan.Set("ticks_per_second", JsonValue.OfLong(Int64.Parse(hz.Stdout.Trim())));
     plan.Set("paths", paths);
     plan.Set("run", JsonValue.OfString(run));
     plan.Set("platform", JsonValue.OfString(platform.Stdout.Trim()));
     Require(plan.ContainsKey("z42_jit"), "missing JIT capability");
-    plan.Set("format", JsonValue.OfLong(4));
+    plan.Set("format", JsonValue.OfLong(5));
     var languages = Variants(plan);
     for (int i = 0; i < cases.Length(); i++) PrepareCase(cases.At(i), dir);
     BindPythonCases(cases);
@@ -183,5 +180,5 @@ void RecordEnvironment(JsonValue plan) {
     plan.Set("affinity", JsonValue.OfString(affinity));
     plan.Set("kernel", JsonValue.OfString(kernel.Stdout.Trim()));
     plan.Set("started_ms", JsonValue.OfLong(Environment.GetCurrentTimeMs()));
-    plan.Set("measurement", JsonValue.OfString("linux-process-v2"));
+    plan.Set("measurement", JsonValue.OfString("linux-process-v3"));
 }

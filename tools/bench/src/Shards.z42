@@ -72,7 +72,8 @@ JsonValue MergeCases(JsonValue parts, JsonValue plan, bool browser) {
         if (browser) {
             foreach (var key in ["commit", "target", "browser", "versions", "jiterpreter", "rounds", "z42_commit"]) SameField(first, part, key, "browser shard");
         } else {
-            foreach (var key in ["ticks_per_second", "dotnet_sdk", "packages"]) SameField(first, part, key, "Linux shard");
+            foreach (var key in ["dotnet_sdk", "packages"]) SameField(first, part, key, "Linux shard");
+            if (!UsesProcessClock(first)) SameField(first, part, "ticks_per_second", "Linux shard");
         }
         var cpu = part.Get("cpu_model");
         Require(cpu.AsString() != "" && part.Get("started_ms").AsLong() > 0, "missing shard host");

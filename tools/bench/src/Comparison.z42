@@ -154,7 +154,8 @@ string CaseCard(JsonValue item, string rounds) {
         + " " + Escape(item.Get("unit").AsString()) + "</summary><div class='scroll'><table><tr><th>语言</th>";
     if (traced) html += BrowserReadings(metrics);
     else {
-        if (cpu) html += "<th>CPU 刻度</th>";
+        bool ticks = first.ContainsKey("cpu_ticks");
+        if (cpu) html += ticks ? "<th>CPU 刻度</th>" : "<th>进程 CPU ns</th>";
         if (samples) {
             for (int i = 0; i < first.Get("wall_ns").Length(); i++) html += "<th>第 " + (i + 1).ToString() + " 轮 · ns</th>";
         } else html += "<th>墙钟 ns</th>";
@@ -163,7 +164,7 @@ string CaseCard(JsonValue item, string rounds) {
         foreach (var lang in modes) {
             var row = metrics.Get(lang);
             html += "<tr><td>" + Label(lang) + "</td>";
-            if (cpu) html += "<td>" + JsonValue.Stringify(row.Get("cpu_ticks")) + "</td>";
+            if (cpu) html += "<td>" + JsonValue.Stringify(row.Get(ticks ? "cpu_ticks" : "cpu_ns")) + "</td>";
             var wall = row.Get("wall_ns");
             if (samples) {
                 for (int j = 0; j < wall.Length(); j++) html += "<td>" + JsonValue.Stringify(wall.At(j)) + "</td>";
@@ -176,7 +177,7 @@ string CaseCard(JsonValue item, string rounds) {
 }
 
 string LinuxPeakNote(JsonValue index) {
-    if (index.ContainsKey("measurement") && index.Get("measurement").AsString() == "linux-process-v2") {
+    if (UsesProcessClock(index) || (index.ContainsKey("measurement") && index.Get("measurement").AsString() == "linux-process-v2")) {
         return "计时结束后读取同一进程的 VmHWM";
     }
     return "峰值取独立内存轮的 VmHWM";
@@ -185,22 +186,24 @@ string LinuxPeakNote(JsonValue index) {
 string MarkdownReport(JsonValue index) {
     var cases = index.Get("cases");
     bool aggregate = index.ContainsKey("commit");
+    bool ticks = !UsesProcessClock(index);
     var text = MarkdownOverview(index)
-        + (aggregate ? "提交 `" + index.Get("commit").AsString() + "` 的" + index.Get("rounds").AsLong().ToString() + "轮中位数。比值为两种语言各自中位数之比。任一轮 CPU 精度不足时不换算。共享主机数据仅供复测。\n\n" : "单次采样仅验证流程，不用于排名。") + "CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString()
-        + " 个刻度，低于 10 个刻度时不换算耗时。" + LinuxPeakNote(index) + "。\n\n";
+        + (aggregate ? "提交 `" + index.Get("commit").AsString() + "` 的" + index.Get("rounds").AsLong().ToString() + "轮中位数。比值为两种语言各自中位数之比。共享主机数据仅供复测。\n\n" : "单次采样仅验证流程，不用于排名。")
+        + LinuxClockNote(index) + LinuxPeakNote(index) + "。\n\n";
     for (int i = 0; i < cases.Length(); i++) {
         var item = cases.At(i);
         text += "## " + Escape(item.Get("case").AsString()) + " · " + Escape(item.Get("track").AsString())
             + (item.ContainsKey("cpu_model") ? " · " + Escape(item.Get("cpu_model").AsString()) : "")
             + "\n\n每轮工作量（" + Escape(item.Get("unit").AsString()) + "）为 " + item.Get("ops").AsLong().ToString()
             + "。" + (item.ContainsKey("python_baseline") ? "Python 复用 `" + Escape(item.Get("python_baseline").AsString()) + "` 同轮读数。" : "")
-            + "\n\n| 配置与版本 | 墙钟 ns | CPU 刻度 | CPU ns（估算） | 峰值 RSS 字节 |\n|---|---:|---:|---:|---:|\n";
+            + "\n\n| 配置与版本 | 墙钟 ns | " + (ticks ? "CPU 刻度 | CPU ns（估算）" : "进程 CPU ns")
+            + " | 峰值 RSS 字节 |\n|---|---:|---:|---:|" + (ticks ? "---:|" : "") + "\n";
         foreach (var lang in MetricKeys(item.Get("metrics"))) {
             var metric = item.Get("metrics").Get(lang);
             var ns = metric.Get("cpu_ns");
-            var cpu = ns.IsNull() ? "精度不足" : Math.Round(ns.AsDouble(), 0).ToString();
+            var cpu = ns.IsNull() ? "精度不足" : JsonValue.Stringify(ns);
             text += "| " + Label(lang) + " " + Escape(metric.Get("version").AsString()) + " | " + JsonValue.Stringify(metric.Get("wall_ns"))
-                + " | " + JsonValue.Stringify(metric.Get("cpu_ticks")) + " | " + cpu
+                + (ticks ? " | " + JsonValue.Stringify(metric.Get("cpu_ticks")) : "") + " | " + cpu
                 + " | " + JsonValue.Stringify(metric.Get("peak_rss_bytes")) + " |\n";
         }
         text += "\n";
